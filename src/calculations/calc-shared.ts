@@ -25,7 +25,7 @@ export const COST_PER_ZONE: Record<string, number> = {
 export const ZONE_GROUPS = {
   lowDensity: ["A-1", "AMX-1", "R-5"],
   // zones permitting ground floor commercial use
-  mixedUse: ["AMX-1", "AMX-2", "AMX-3", "BMX-3", "BMX-4", "ApartMix"],
+  mixedUse: ["AMX-1", "AMX-2", "AMX-3", "B-1", "B-2", "BMX-3", "BMX-4", "ApartMix"],
   // Waikiki Special District: Apartment Precinct and Apartment Mixed Use Subprecinct
   waikiki: ["Apart", "ApartMix"],
 } satisfies Record<string, string[]>;
@@ -50,7 +50,9 @@ export function permitsGroundFloorRetail(zone_class: string): boolean {
 export function commercialFracByZone(zone_class: string): number {
   if (zone_class === "AMX-1") return COMMERCIAL_COVERAGE.commercial1;
   if (zone_class === "AMX-2") return COMMERCIAL_COVERAGE.commercial2;
-  if (["AMX-3", "BMX-3", "BMX-4", "ApartMix"].includes(zone_class))
+  // business districts don't cap commercial floor area; B-1 and B-2 take the
+  // same share as BMX, and the retail share lever governs in practice
+  if (["AMX-3", "B-1", "B-2", "BMX-3", "BMX-4", "ApartMix"].includes(zone_class))
     return COMMERCIAL_COVERAGE.commercial3;
   return 0;
 }

@@ -57,6 +57,8 @@ import {
   wsfcCategory,
   calcFarBill6,
   calcParcel,
+  commercialFracByZone,
+  permitsGroundFloorRetail,
   calcSingle,
   overallLevel,
   parcelInputs,
@@ -1283,5 +1285,28 @@ describe("open-space bonus", () => {
   it("reports no bonus where none is offered", () => {
     expect(calcParcel("bill6", site("A-2", 60)).open_space_bonus).toBe(0);
     expect(calcParcel("bill7", site("BMX-4", 60)).open_space_bonus).toBe(0);
+  });
+});
+
+describe("ground-floor retail in business districts", () => {
+  const lot = (zone_class: string): Parcel => ({ lot_sqft: 20000, zone_class, height: 60 });
+  const retail = { include_retail: true };
+
+  it("is permitted in B-1 and B-2, as in BMX", () => {
+    for (const zone of ["B-1", "B-2", "BMX-3", "BMX-4"]) {
+      expect(permitsGroundFloorRetail(zone), zone).toBe(true);
+      expect(commercialFracByZone(zone), zone).toBe(commercialFracByZone("BMX-3"));
+    }
+    // apartment districts still allow none
+    expect(permitsGroundFloorRetail("A-2")).toBe(false);
+    expect(commercialFracByZone("A-2")).toBe(0);
+  });
+
+  it.each(["bill6", "standard", "h201"] as const)("%s builds retail in B-1 and B-2 when it's on", (program) => {
+    for (const zone of ["B-1", "B-2"]) {
+      expect(calcParcel(program, lot(zone), retail).net_commercial_sqft, zone).toBeGreaterThan(0);
+      expect(calcParcel(program, lot(zone)).net_commercial_sqft, zone).toBe(0);
+    }
+    expect(calcParcel(program, lot("A-2"), retail).net_commercial_sqft).toBe(0);
   });
 });
