@@ -70,7 +70,8 @@ export const H201_DEFAULT_EQUITY = 0.3;
 export const H201_DEFAULT_LAND_COST = 130;
 export const H201_DEFAULT_PERMITTING_MO = 18;
 export const H201_DEFAULT_PERMANENT_RATE = 0.0675;
-export const H201_DEFAULT_HOLD_YEARS = 10;
+// every pathway but Bill 7 holds 8 years (DEFAULT_INPUTS)
+export const H201_DEFAULT_HOLD_YEARS = 8;
 export const H201_DEFAULT_RETAIL_RENT = 5;
 export const H201_DEFAULT_AFFORDABLE_AMI = "ami_80";
 export const H201_DEFAULT_MARKET_AMI = "ami_120";

@@ -69,7 +69,8 @@ export const BILL6_DEFAULT_HEIGHT_LIMIT = 30;
 export const BILL6_DEFAULT_FLOOR_HEIGHT = 10;
 export const BILL6_DEFAULT_LAND_COST = 130;
 export const BILL6_DEFAULT_PERMANENT_RATE = 0.0675;
-export const BILL6_DEFAULT_HOLD_YEARS = 10;
+// every pathway but Bill 7 holds 8 years (DEFAULT_INPUTS)
+export const BILL6_DEFAULT_HOLD_YEARS = 8;
 
 // =========================================================
 // STEP 1: HARD COSTS

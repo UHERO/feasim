@@ -96,7 +96,21 @@ The envelope is the building the lot allows: the number of floors the height lim
 \text{buildable area} = \min\left(\text{FAR} \times \text{lot},\ \sum_{\text{storeys}} \text{floor plate}\right)
 ```
 
-***Note:*** whichever of FAR, lot coverage, the yards and the height limit binds first sets the building. Moving a lever that is not the binding one (for example Setbacks when FAR binds, or Max FAR when height binds) can leave the results unchanged.
+### Which limit sets the building
+
+Each limit is a cap, and the building is the largest one that fits under all of them, so the first limit reached sets its size:
+
+- **Height:** how many floors there are (floors = height limit ÷ floor height).
+- **Lot coverage and yards:** how big each floor plate is.
+- **FAR:** the most floor area, FAR × lot area.
+- **Parking:** the units whose required stalls fit on the ground floor, the podium, or a surface lot (see [Parking and Loading](#parking-and-loading)).
+- **Unit caps**, where the law sets one: Bill 7's unit cap and the IMX-1 cap under PD-T.
+
+Units built are the fewest any of these allows. Raising a limit that isn't the binding one leaves the building and its results unchanged: Max FAR on a lot its height already caps, or Setbacks on a lot FAR already caps, for example. Loading and bicycle parking are sized for the units built (see [Loading spaces](#loading-spaces--21-6110-table-21-65)), so they don't change when a limit that doesn't bind is raised.
+
+Two choices are the model's, not limits:
+- **The open-space bonus** in B-2, BMX-3 and BMX-4 trades ground for floor area, and the model takes it only where it raises the residual land value (see [Open-space bonus](#open-space-bonus)).
+- **Units:** where a limit is raised and more units fit, the model builds them, even if the extra units add more cost than value. A developer could choose to build fewer.
 
 ### Lot coverage
 
@@ -261,7 +275,7 @@ Dropping stalls from the exempt parcels frees ground and podium floors for units
 | Retail | 10,001 to 20,000 / 20,001 to 40,000 / 40,001 to 60,000 sq ft | 2 / 3 / 4 |
 | Retail | Each additional 50,000 sq ft or major fraction | +1 |
 
-Lots over 7,500 sq ft reserve ground for these spaces, with the same 90% joint-use rate and half-up rounding (§ 21-6.110(b)(3)). One space is 19 ft by 8 ft 6 in (161.5 sq ft); when more than one is required, a third of them (rounded half up) are 35 ft by 12 ft (420 sq ft) (§ 21-6.130(a)). Loading takes ground area in the parking area and is costed as parking: surface rate on a surface lot, structured rate inside the building. The count is sized for the most units the lot can hold, before parking takes any floor area, so it never falls short. Results report it as `loading_spaces`.
+Lots over 7,500 sq ft reserve ground for these spaces, with the same 90% joint-use rate and half-up rounding (§ 21-6.110(b)(3)). One space is 19 ft by 8 ft 6 in (161.5 sq ft); when more than one is required, a third of them (rounded half up) are 35 ft by 12 ft (420 sq ft) (§ 21-6.130(a)). Loading takes ground area in the parking area and is costed as parking: surface rate on a surface lot, structured rate inside the building. The count is sized for the units actually built, so it never falls short of the code minimum for them. Loading and bicycle space take ground, and less of it leaves room for more units, so the model searches for the smallest sizing that still covers every unit built, and never builds fewer units than sizing for the most units the lot could hold would. An earlier version sized both for the most units the height and FAR could hold, before parking took any floor area; raising a limit that didn't bind could then reserve more ground, push parking into another podium level and make the same building worse (a 45,085 sq ft, 60 ft B-2 lot went from 215 units at FAR 4.0 to 214 at FAR 5.0, with $7.8 million more hard cost). Results report it as `loading_spaces`.
 
 ### Bicycle parking (§ 21-6.40, Table 21-6.3)
 
@@ -275,7 +289,7 @@ Bicycle parking is required in the apartment, AMX, business, BMX, resort and Wai
 - **Vehicle spaces:** in the commercial rate are the retail's own car stalls (1 per 500 sq ft, before the joint-use reduction; none on exempt parcels).
 - **Rounding:** "or portion" rounds up; the total for each type rounds a fraction of 0.5 or more up (§ 21-6.40(b)).
 - **Space size:** 2 ft × 6 ft plus the 5 ft clear zone on the 2 ft access side, 22 sq ft per space (§ 21-6.40(d)(1)). The area is set aside in the parking area with the loading spaces and costed as parking.
-- **Count basis:** like loading, the count is sized for the most units the lot can hold, so it can run a few percent above the units built.
+- **Count basis:** like loading, the count is sized for the units actually built (see Loading spaces), so it meets the code minimum for them and can run slightly above it.
 
 ***Example:*** 40 one-bedroom units over 2,000 sq ft of retail need 5 short-term and 21 long-term spaces, 572 sq ft and $27,375 of racks and lockers.
 

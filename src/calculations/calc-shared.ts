@@ -2381,9 +2381,9 @@ function slimFootprint(plates: number[], area: number): number {
   return hi;
 }
 
-// building envelope with surface or podium parking; parking counts toward
-// height, not FAR
-export function podiumEnvelope(i: {
+// one podiumEnvelope layout, with loading and bicycle parking sized for at
+// most `sizing_units` units
+function podiumLayout(i: {
   plates: number[];
   far_cap: number;
   // most ground-floor retail the zone allows (sqft); 0 for none
@@ -2406,7 +2406,10 @@ export function podiumEnvelope(i: {
   max_units?: number;
   // a cap on the unit count; only the floor area those units need is built
   unit_cap?: number;
-}) {
+},
+  // units the loading and bicycle parking are sized for (see podiumEnvelope)
+  sizing_units = Infinity
+) {
   const plates = i.plates;
   const floors = plates.length;
   const ground = plates[0] ?? 0;
@@ -2467,7 +2470,8 @@ export function podiumEnvelope(i: {
       (Math.max(0, Math.min(i.far_cap, above[0]) - retail_sqft) * EFFICIENCY) /
         i.unit_size
     ),
-    i.max_units ?? Infinity
+    i.max_units ?? Infinity,
+    sizing_units
   );
   const loading_spaces = i.loading
     ? loadingSpaces(most_units, retail_sqft, i.joint_use ?? 1)
@@ -2538,6 +2542,7 @@ export function podiumEnvelope(i: {
         parking_cost: parking_sqft * PARKING.surface_cost_per_sqft,
         parking_share: gross_sqft > 0 ? parking_sqft / gross_sqft : 0,
         living_stories,
+        sized_units: most_units,
       };
     }
   }
@@ -2696,7 +2701,38 @@ export function podiumEnvelope(i: {
     parking_cost: parking_sqft * PARKING.cost_per_sqft,
     parking_share: gross_sqft > 0 ? parking_sqft / gross_sqft : 0,
     living_stories,
+    sized_units: most_units,
   };
+}
+
+// building envelope with surface or podium parking; parking counts toward
+// height, not FAR. Loading (§ 21-6.110) and bicycle parking (§ 21-6.40) are
+// sized for the units built, not the most the envelope could hold, so a
+// limit that doesn't bind can't change the building. Takes the smallest
+// sizing that covers the units built, unless sizing for the most builds more.
+export function podiumEnvelope(
+  i: Parameters<typeof podiumLayout>[0]
+): Omit<ReturnType<typeof podiumLayout>, "sized_units"> {
+  const strip = ({ sized_units: _, ...out }: ReturnType<typeof podiumLayout>) => out;
+  const first = podiumLayout(i);
+  if (!(i.loading || i.bicycle) || first.units >= first.sized_units)
+    return strip(first);
+  // units built mostly fall as the sizing rises, so "covers what it builds"
+  // holds from some sizing up: find the smallest. Floors and podium levels
+  // are whole, so the fall isn't strictly monotonic; the comparison below
+  // keeps the result from ever building fewer units than `first`.
+  let best = first;
+  let lo = first.units;
+  let hi = first.sized_units;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const layout = podiumLayout(i, mid);
+    if (layout.units <= mid) {
+      best = layout;
+      hi = mid;
+    } else lo = mid + 1;
+  }
+  return strip(best.units >= first.units ? best : first);
 }
 
 // parking: calculate annual parking income

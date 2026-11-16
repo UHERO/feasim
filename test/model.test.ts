@@ -74,6 +74,7 @@ import {
   yardFootprint,
   zoneStepBack,
 } from "../src";
+import * as feasim from "../src";
 import {
   calcSoftCosts,
   mixPostGrant,
@@ -1308,5 +1309,64 @@ describe("ground-floor retail in business districts", () => {
       expect(calcParcel(program, lot(zone)).net_commercial_sqft, zone).toBe(0);
     }
     expect(calcParcel(program, lot("A-2"), retail).net_commercial_sqft).toBe(0);
+  });
+});
+
+describe("pathway default constants", () => {
+  // the exported per-pathway constants (which callers such as the calculator
+  // use as fallbacks) must match DEFAULT_INPUTS, or two tools disagree
+  // each pathway's constants by name (Bill 7's carry no prefix and no equity)
+  const constants = (prefix: string, fields: string[]) =>
+    Object.fromEntries(fields.map((f) => [f, (feasim as Record<string, unknown>)[`${prefix}DEFAULT_${f.toUpperCase()}`]]));
+  const FIELDS = ["hold_years", "equity", "land_cost", "permanent_rate"];
+  it.each([
+    ["bill6", "BILL6_", FIELDS],
+    ["standard", "STD_", FIELDS],
+    ["h201", "H201_", FIELDS],
+    ["tod", "TOD_", FIELDS],
+    ["bill7", "", ["hold_years", "land_cost", "permanent_rate"]],
+  ] as const)("%s matches DEFAULT_INPUTS", (program, prefix, fields) => {
+    const c = constants(prefix, [...fields]);
+    for (const v of Object.values(c)) expect(v).toBeTypeOf("number");
+    expect(DEFAULT_INPUTS[program]).toMatchObject(c);
+  });
+
+  it("holds 8 years everywhere but Bill 7, which holds 10", () => {
+    for (const program of ["bill6", "standard", "h201", "tod"] as const)
+      expect(DEFAULT_INPUTS[program].hold_years, program).toBe(8);
+    expect(DEFAULT_INPUTS.bill7.hold_years).toBe(10);
+  });
+});
+
+describe("loading and bicycle parking are sized for the units built", () => {
+  // a height-limited B-2 lot: 60 ft can't hold FAR 4.0, so raising the FAR
+  // limit further must not change the building
+  const lot: Parcel = { lot_sqft: 45085, zone_class: "B-2", height: 60, parking_exempt: true };
+  const at = (max_far: number) =>
+    calcbill6Single({ ...parcelInputs("bill6", lot, { market_ami: "ami_120" }), open_space_bonus: 0, max_far });
+
+  it("a FAR limit that doesn't bind leaves the building unchanged", () => {
+    const four = at(4), five = at(5), eight = at(8);
+    for (const r of [five, eight]) {
+      expect(r.max_units).toBe(four.max_units);
+      expect(r.podium_levels).toBe(four.podium_levels);
+      expect(r.loading_spaces).toBe(four.loading_spaces);
+      expect(r.hard_cost).toBeCloseTo(four.hard_cost, 0);
+      expect(r.rlv).toBeCloseTo(four.rlv, 0);
+    }
+  });
+
+  it.each([
+    { lot_sqft: 45085, zone_class: "B-2", height: 60 },
+    { lot_sqft: 268678, zone_class: "BMX-3", height: 60 },
+    { lot_sqft: 20000, zone_class: "A-2", height: 40 },
+    { lot_sqft: 60000, zone_class: "BMX-4", height: 150 },
+  ])("still meets the code minimums for $zone_class, $lot_sqft sq ft, $height ft", (p) => {
+    for (const program of ["bill6", "standard", "h201"] as const) {
+      const r = calcParcel(program, p);
+      expect(r.loading_spaces, program).toBeGreaterThanOrEqual(loadingSpaces(r.max_units, 0, 1));
+      const bike = bicycleSpaces(r.max_units, 0, 0);
+      expect(r.bicycle_spaces, program).toBeGreaterThanOrEqual(bike.short_term + bike.long_term);
+    }
   });
 });
