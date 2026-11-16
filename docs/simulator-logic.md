@@ -20,6 +20,8 @@ In the code the steps are numbered slightly differently (sale value and RLV have
 
 Physical inputs (lot size, height, zone class) are user sliders in the Project View but read from parcel records in the Citywide View; every financial and policy input is user-adjustable in both. These are the shared defaults; where a pathway uses a different value, its page lists it under Default assumptions.
 
+***Citywide View parcels:*** lots under 500 sq ft are left out of every pathway's parcel set, because a lot that small can't hold a feasible project under any pathway (the smallest lot in the set is 515 sq ft). The B-1 and B-2 parcels follow the same rule.
+
 | Input | Default | Notes |
 | --- | --- | --- |
 | Hard cost | $450 per sq ft | Residential construction; retail adds $15 per sq ft |
