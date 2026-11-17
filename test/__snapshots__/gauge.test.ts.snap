@@ -2160,14 +2160,14 @@ exports[`gauge: tod > matches the snapshot 1`] = `
     },
     {
       "affordable": 0,
-      "bicycle": 26,
+      "bicycle": 30,
       "level": "strong",
       "loading": 0,
-      "podium": 4,
-      "rlv": 2212817,
-      "stalls": 39,
+      "podium": 5,
+      "rlv": 2558027,
+      "stalls": 44,
       "tmk": "21010025",
-      "units": 43,
+      "units": 49,
     },
     {
       "affordable": 0,
@@ -3316,14 +3316,14 @@ exports[`gauge: tod > matches the snapshot 1`] = `
   ],
   "totals": {
     "affordable": 0,
-    "bicycle": 105110,
+    "bicycle": 105114,
     "loading": 919,
     "marginal": 22,
     "parcels": 142,
     "poor": 65,
-    "stalls": 157623,
+    "stalls": 157628,
     "strong": 55,
-    "units": 175131,
+    "units": 175137,
   },
 }
 `;

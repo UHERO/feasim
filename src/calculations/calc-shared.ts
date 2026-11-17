@@ -1965,9 +1965,39 @@ export function openSpaceBonusOver(zone_class: string, far: number): number {
   return ceiling == null ? 0 : Math.max(0, ceiling - far);
 }
 
-/** lot left for the building once the bonus's public open space (5:1) is set aside */
-export function lotAfterOpenSpace(lot_sqft: number, bonus = 0): number {
-  return lot_sqft - Math.min(lot_sqft, (bonus * lot_sqft) / 5);
+// floor area earned per sq ft of public open space: 5 in B-2 and BMX-3
+// (§ 21-3.110-1(c)(5), § 21-3.120-2(c)(7)), 10 in BMX-4 (§ 21-3.120-2(c)(8)).
+// Arcades (3:1, 5:1 in BMX-4) are not modeled.
+export const OPEN_SPACE_FLOOR_PER_SQFT: Record<string, number> = {
+  "B-2": 5,
+  "BMX-3": 5,
+  "BMX-4": 10,
+};
+
+/** floor area earned per sq ft of public open space in the district (5 elsewhere) */
+export function openSpaceRatio(zone_class?: string): number {
+  return (zone_class && OPEN_SPACE_FLOOR_PER_SQFT[zone_class]) || 5;
+}
+
+/** lot left for the building once the bonus's public open space is set aside */
+export function lotAfterOpenSpace(lot_sqft: number, bonus = 0, zone_class?: string): number {
+  return lot_sqft - Math.min(lot_sqft, (bonus * lot_sqft) / openSpaceRatio(zone_class));
+}
+
+// § 21-3.120-1(a)(1): BMX-4 above 350 ft needs a project of at least 35,000
+// sq ft (and a major special district permit and 35% public open space, which
+// are not modeled). B-1's 40 ft (Table 21-3.4) is in the parcel data as its
+// zoned height, like every other district's; it is a starting point the Max
+// Height lever can raise, not a cap.
+export const BMX4_TALL_HEIGHT = 350;
+export const BMX4_TALL_MIN_LOT_SQFT = 35000;
+
+/** the zoned height the district's own rules allow on this lot (the starting
+ *  height; levers can still set another) */
+export function zoneHeightCap(zone_class: string, lot_sqft: number, height: number): number {
+  if (zone_class === "BMX-4" && lot_sqft < BMX4_TALL_MIN_LOT_SQFT)
+    return Math.min(height, BMX4_TALL_HEIGHT);
+  return height;
 }
 
 export function calcFarTod(
@@ -2341,8 +2371,12 @@ export type StepBack = {
 };
 
 // LUO height setbacks: § 21-3.80-1(c), § 21-3.90-1(c), Ord. 17-55,
-// § 21-3.100-1(c), § 21-9.80-5(c). BMX-4 takes the BMX-3 rule in place of its
-// street-angle plane.
+// § 21-3.100-1(c), § 21-9.80-5(c); B-2 § 21-3.110-1(c)(3), BMX-3
+// § 21-3.120-2(c)(2). BMX-4 has no such step-back: its rule is a 65° plane from
+// the street centerline over at least half the frontage (§ 21-3.120-2(c)(5)),
+// which a tower can meet by its placement, so it is not modeled. B-1 has only
+// transitional setbacks next to residential lots (§ 21-3.110-1(c)(2)), which
+// need the neighbouring zoning and are not modeled.
 const STEPBACK_ABOVE_40 = [
   "A-2",
   "A-3",
@@ -2350,7 +2384,6 @@ const STEPBACK_ABOVE_40 = [
   "AMX-3",
   "B-2",
   "BMX-3",
-  "BMX-4",
   "IMX-1",
 ];
 

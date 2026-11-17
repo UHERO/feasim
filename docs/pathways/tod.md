@@ -240,6 +240,8 @@ The model follows §§ 21-9.100-5, -8 and -10 for FAR, height, eligibility and u
 | IPD-T flexibility | Yards, building area, open space and landscaping set by the conceptual plan; arcade bonus; public housing at 7.5 FAR and 400 ft | Underlying standards; not modeled | Conservative |
 | Affordable housing (Ch. 29) | Applies to for-sale projects of 10 or more units | Not applied: the model is rental only | None |
 | Lot size | HHDB land area | GIS polygon area for the 1,170 industrial parcels | Small, near the 20,000 sq ft cutoff |
+| Yards (planned for a later version) | Table 21-3.4 yards by district for multifamily dwellings: B-1 and BMX-3 10 ft front and 10 ft side and rear; B-2 5 ft front and 10 ft side and rear; BMX-4 5 ft front and 0 side and rear | The one Setbacks value (default 10 ft) for every yard in every zone | Conservative in B-2 and much too strict in BMX-4 (see [Business districts](../simulator-logic.md#business-districts-table-21-34)) |
+| Business-district rules not modeled | BMX-4's 65° street-centerline plane (deliberately left out); transitional height setbacks next to residential, apartment or resort lots; arcade bonuses; BMX-4 above 350 ft needing a major permit and 35% public open space; the 5 ft front yard for structures up to 12 ft | Not modeled (see [Business districts](../simulator-logic.md#business-districts-table-21-34)) | Mostly optimistic |
 
 ## Sources
 

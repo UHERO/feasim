@@ -21,6 +21,8 @@ import {
   PDT_FRONT_NO_PARKING_FT,
   openSpaceBonus,
   openSpaceBonusOver,
+  openSpaceRatio,
+  zoneHeightCap,
   residentialUse,
   todHeightLimit,
   todHeightPdt,
@@ -300,7 +302,13 @@ export function pathwayEnvelope(
   opts: TodEnvelopeOpts = {}
 ): Envelope {
   if (program === "tod") return todEnvelope(parcel, opts);
-  const height = parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT[program];
+  // the district's own height rules over the map's (BMX-4 above 350 ft only
+  // on 35,000 sq ft lots); a starting height, which height_limit can override
+  const height = zoneHeightCap(
+    parcel.zone_class,
+    parcel.lot_sqft,
+    parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT[program]
+  );
   switch (program) {
     // 201H builds on current zoning, so it takes the Ord. 26-7 FAR too
     case "bill6":
@@ -341,7 +349,7 @@ export function todOpenSpaceCostSqft(
   opts: TodEnvelopeOpts | number = {}
 ): number {
   const o = typeof opts === "number" ? { density_bonus: opts } : opts;
-  return ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) / 5;
+  return ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) / openSpaceRatio(parcel.zone_class);
 }
 
 /** Each pathway's default assumptions, all but the parcel's envelope. With no

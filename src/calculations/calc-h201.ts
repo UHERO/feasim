@@ -139,7 +139,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     lot_sqft,
     coverage_plate:
       envelopeCoverage(zone_class, far, coverage) *
-      lotAfterOpenSpace(lot_sqft, open_space_bonus),
+      lotAfterOpenSpace(lot_sqft, open_space_bonus, zone_class),
     setback,
     stepback: stepBackOf(sliders, zoneStepBack(zone_class)),
   });

@@ -66,6 +66,7 @@ import {
   zoneStepBack,
   type ParcelOutput,
   type SliderInputs,
+  openSpaceRatio,
 } from "./calc-shared";
 
 // =========================================================
@@ -134,10 +135,11 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   // waikiki precincts must keep 35–50% of the lot open; that and the coverage
   // cap are both measured on the zoning lot, so the stricter one governs
   const far_cap = far * lot_sqft;
-  // § 21-3.120-2(b): the bonus is earned at 5:1, so it consumes ground
+  // the bonus is earned at the district's open-space ratio (5:1, 10:1 in
+  // BMX-4), so it consumes ground
   const open_space_sqft = Math.min(
     lot_sqft,
-    ((sliders.open_space_bonus ?? 0) * lot_sqft) / 5
+    ((sliders.open_space_bonus ?? 0) * lot_sqft) / openSpaceRatio(zone_class)
   );
   const net_lot_sqft = lot_sqft - open_space_sqft;
   // per-storey floor plates

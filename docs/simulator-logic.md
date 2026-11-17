@@ -135,6 +135,39 @@ Retail built = the smallest of that cap, the Ground-Floor Retail share (default 
 
 The Setbacks slider (default 10 ft) sets the front, side and rear yards. Step-backs above 40 ft add to the side and rear yards (see Height Setbacks).
 
+### Business districts (Table 21-3.4)
+
+B-1, B-2, BMX-3 and BMX-4 follow Table 21-3.4 and §§ 21-3.110-1, 21-3.120-1 and 21-3.120-2.
+
+**Modeled:**
+
+- FAR: B-1 1.0, B-2 2.5, BMX-3 2.5, BMX-4 4.0. Lot coverage is not regulated.
+- Open-space bonus up to 3.5 FAR in B-2 and BMX-3 and 7.5 in BMX-4, none in B-1; each square foot of public open space earns 5 sq ft of floor area (10 in BMX-4). See [Open-space bonus](#open-space-bonus).
+- Height: the zoned height in the parcel data, which the Max Height lever adds to or subtracts from. B-1 parcels are 40 ft (Table 21-3.4); 18 B-1 lots matched to a higher height-map zone were checked and set to 40 ft. BMX-4 starts at 350 ft at most on lots under 35,000 sq ft (§ 21-3.120-1(a)(1)). These are starting heights, not caps: as in every district, a user can raise the height to test a taller building.
+- Step-back above 40 ft (1 ft per 10 ft) in B-2 and BMX-3. None in B-1 or BMX-4.
+
+**Not modeled:**
+
+- BMX-4's height setback, by decision: no part of a building may rise above a 65° plane drawn from the street centerline, over at least half of each street frontage (§ 21-3.120-2(c)(5)). It is deliberately left out: it needs each street's width, which the parcel data lacks, and a tower can meet it by where it sits on the lot. BMX-4 buildings are limited only by yards, height and FAR, which can be optimistic on lots along narrow streets.
+- Transitional height setbacks where a lot adjoins a residential, apartment or resort lot (§ 21-3.110-1(c)(2) and (4), § 21-3.120-2(c)(3) and (4)); they need the neighbouring lots' zoning.
+- Arcade bonuses: 3 sq ft of floor area per square foot of arcade (5 in BMX-4).
+- Above 350 ft in BMX-4: the major special district permit and the 35% of the lot kept as public open space (§ 21-3.120-1(a)(3), (b)).
+- The 5 ft front yard for structures up to 12 ft tall, and open space or an arcade in place of the front yard on streets wider than 50 ft (Table 21-3.4, note 5).
+- Yards that follow the adjoining district's dwelling yards (Table 21-3.4, notes 3 and 4).
+
+**Lots under 5,000 sq ft:** Table 21-3.4 sets a 5,000 sq ft minimum lot area, but about 800 B and BMX parcels are smaller. They are existing nonconforming lots, which can still be built on, so the model keeps them.
+
+**Yards, planned for a later version:** the model uses the one Setbacks value for every yard in every zone. The law's yards for multifamily dwellings differ by district:
+
+| District | Front yard (law) | Side and rear yards (law) | The model (default) | Effect |
+| --- | --- | --- | --- | --- |
+| B-1 | 10 ft | 10 ft | 10 ft all around | Matches |
+| B-2 | 5 ft | 10 ft | 10 ft all around | Front yard 5 ft too deep: slightly conservative |
+| BMX-3 | 10 ft | 10 ft | 10 ft all around | Matches |
+| BMX-4 | 5 ft | 0 ft | 10 ft all around | Much too strict: the floor plate on a 10,000 sq ft lot is about 36% smaller than the law requires |
+
+The fix would be zone-specific default yards whenever the Setbacks lever is left at its default; it changes results in every zone, so it waits for a later version.
+
 ### Floor Area Ratio (FAR)
 
 Each pathway has its own FAR rule, set out in the Envelope section of its pathway page. The Project View's Max FAR slider shows it and can override it; the Citywide View's Max FAR lever adds to or subtracts from it.
@@ -159,13 +192,13 @@ B-2, BMX-3 and BMX-4 lots can raise their FAR by giving up ground as public open
 
 Apartment, AMX, B-1, industrial and IMX-1 zones have no bonus in the model.
 
-**The ground it costs:** The model sets aside open space at 5:1, one square foot of plaza for every five square feet of bonus floor area, and builds the coverage footprint on what remains:
+**The ground it costs:** Each square foot of public open space earns 5 sq ft of floor area in B-2 and BMX-3 (§ 21-3.110-1(c)(5), § 21-3.120-2(c)(7)) and 10 sq ft in BMX-4 (§ 21-3.120-2(c)(8)). The model sets that plaza aside and builds the coverage footprint on what remains:
 
 ```math
-\text{plaza} = \frac{\text{bonus} \times \text{lot}}{5}
+\text{plaza} = \frac{\text{bonus} \times \text{lot}}{\text{ratio}}, \quad \text{ratio} = 5 \text{ (B-2, BMX-3)}, \ 10 \text{ (BMX-4)}
 ```
 
-***Example:*** a 20,000 sq ft BMX-4 lot gets 3.5 bonus FAR, gives up 14,000 sq ft of plaza and builds on the remaining 6,000 sq ft. The plaza stays set aside even when the user overrides Max FAR. An overridden Max FAR includes the bonus, so "auto" may still build it at Max FAR less the bonus. With `open_space_bonus_mode` "off", the override is the FAR built and no plaza is set aside: BMX-3 at a proposed 4.0 builds the full 4.0, not 4.0 less a 1.0 bonus.
+***Example:*** a 20,000 sq ft BMX-4 lot gets 3.5 bonus FAR, gives up 7,000 sq ft of plaza and builds on the remaining 13,000 sq ft. A 20,000 sq ft BMX-3 lot gets 1.0 bonus FAR and gives up 4,000 sq ft. Arcades, which earn 3 sq ft (5 in BMX-4) per square foot, are not modeled. The plaza stays set aside even when the user overrides Max FAR. An overridden Max FAR includes the bonus, so "auto" may still build it at Max FAR less the bonus. With `open_space_bonus_mode` "off", the override is the FAR built and no plaza is set aside: BMX-3 at a proposed 4.0 builds the full 4.0, not 4.0 less a 1.0 bonus.
 
 ***Note:*** Bill 7 never takes the bonus. In TOD the comparison runs only when the FAR without the bonus is known: when the user sets Max FAR, or in the Citywide View, where the parcel's TOD envelope supplies it. Otherwise the TOD tier's FAR, which already includes the bonus, is used as is.
 
@@ -211,6 +244,7 @@ With no parking and FAR not limiting the building, the step-back reduces the pro
 ### Deviations and what is not modeled
 
 - Transitional setbacks next to residential or apartment lots are not modeled; they depend on each parcel's neighbors.
+- BMX-4 has no step-back: its rule is a 65° plane from the street centerline, which is not modeled (see [Business districts](#business-districts-table-21-34)).
 - The Bill 18 draft rule (step-back above 40 ft on buildings over 75 ft) is not current law. Bill 18 scenarios can still be run by setting the step-back inputs directly.
 - Lot shape is always assumed to be twice as deep as it is wide, with frontage on the short side.
 

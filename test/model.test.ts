@@ -76,6 +76,8 @@ import {
   stepBackOf,
   yardFootprint,
   zoneStepBack,
+  openSpaceRatio,
+  zoneHeightCap,
 } from "../src";
 import * as feasim from "../src";
 import {
@@ -1283,8 +1285,10 @@ describe("TOD special district front strip", () => {
 
 describe("height step-backs", () => {
   it("applies the LUO rules by zone", () => {
-    for (const zone of ["A-2", "A-3", "AMX-2", "AMX-3", "B-2", "BMX-3", "BMX-4", "IMX-1"])
+    for (const zone of ["A-2", "A-3", "AMX-2", "AMX-3", "B-2", "BMX-3", "IMX-1"])
       expect(zoneStepBack(zone)).toEqual({ trigger_ft: 40, above_ft: 40, ft_per_10ft: 1 });
+    // BMX-4's rule is a 65° street plane (§ 21-3.120-2(c)(5)), not a step-back
+    expect(zoneStepBack("BMX-4")).toBeUndefined();
     expect(zoneStepBack("Resort")).toEqual({ trigger_ft: 30, above_ft: 30, ft_per_10ft: 1 });
     expect(zoneStepBack("Apart")).toEqual({ trigger_ft: 40, above_ft: 40, ft_per_10ft: 1, front: true });
     for (const zone of ["A-1", "AMX-1", "R-5"]) expect(zoneStepBack(zone)).toBeUndefined();
@@ -1364,16 +1368,18 @@ describe("open-space bonus", () => {
   });
 
   it("keeps the bigger building where neither version pencils", () => {
-    // 10,000 sqft BMX-4 at 60 ft loses money either way at $475/sqft; the bonus
-    // would give up 70% of the lot to open space for floor area the height
-    // can't hold
+    // 10,000 sqft BMX-4 at 60 ft loses money either way at $475/sqft; at 10:1
+    // (§ 21-3.120-2(c)(8)) the bonus gives up 35% of the lot
     const levers = { unit_type: "one_bb_100", parking_ratio: 0.5, hard_cost_per_sqft: 475 };
-    const r = calcParcel("bill6", { lot_sqft: 10000, zone_class: "BMX-4", height: 60 }, levers);
-    expect(r.rlv).toBeLessThan(0);
-    expect(r.open_space_bonus).toBe(0);
-    expect(r.max_units).toBeGreaterThanOrEqual(
-      calcParcel("bill6", { lot_sqft: 10000, zone_class: "BMX-3", height: 60 }, levers).max_units
-    );
+    const lot: Parcel = { lot_sqft: 10000, zone_class: "BMX-4", height: 60 };
+    const inputs = parcelInputs("bill6", lot, levers);
+    const bonus = inputs.open_space_bonus ?? 0;
+    const withBonus = calcbill6Single(inputs);
+    const without = calcbill6Single({ ...inputs, open_space_bonus: 0, max_far: inputs.max_far! - bonus });
+    const r = calcParcel("bill6", lot, levers);
+    expect(withBonus.rlv).toBeLessThan(0);
+    expect(without.rlv).toBeLessThan(0);
+    expect(r.buildable_sqft).toBe(Math.max(withBonus.buildable_sqft, without.buildable_sqft));
   });
 
   it("skips the bonus a 60 ft BMX-4 building can't use", () => {
@@ -1742,5 +1748,41 @@ describe("loading and bicycle parking are sized for the units built", () => {
       const bike = bicycleSpaces(r.max_units, 0, 0);
       expect(r.bicycle_spaces, program).toBeGreaterThanOrEqual(bike.short_term + bike.long_term);
     }
+  });
+});
+
+describe("business district rules (Table 21-3.4, § 21-3.110-1, § 21-3.120-1, § 21-3.120-2)", () => {
+  it("earns open-space floor area at 5:1 in B-2 and BMX-3 and 10:1 in BMX-4", () => {
+    expect(openSpaceRatio("B-2")).toBe(5);
+    expect(openSpaceRatio("BMX-3")).toBe(5);
+    expect(openSpaceRatio("BMX-4")).toBe(10);
+    // BMX-4: 3.5 bonus FAR on 20,000 sq ft gives up 7,000 sq ft, not 14,000
+    expect(lotAfterOpenSpace(20000, 3.5, "BMX-4")).toBe(13000);
+    expect(lotAfterOpenSpace(20000, 1.0, "BMX-3")).toBe(16000);
+  });
+
+  it("leaves B-1's height to the parcel data (40 ft zoned), with no cap of its own", () => {
+    expect(zoneHeightCap("B-1", 20000, 40)).toBe(40);
+    expect(zoneHeightCap("B-1", 20000, 90)).toBe(90);
+  });
+
+  it("is a starting height: a lever can still go above it", () => {
+    const lot: Parcel = { lot_sqft: 20000, zone_class: "BMX-4", height: 450 };
+    expect(pathwayEnvelope("bill6", lot).height_limit).toBe(350);
+    expect(parcelInputs("bill6", lot, { height_limit: 400 }).height_limit).toBe(400);
+  });
+
+  it("allows BMX-4 above 350 ft only on lots of 35,000 sq ft or more", () => {
+    expect(zoneHeightCap("BMX-4", 20000, 450)).toBe(350);
+    expect(zoneHeightCap("BMX-4", 40000, 450)).toBe(450);
+    expect(zoneHeightCap("BMX-4", 20000, 200)).toBe(200);
+    expect(zoneHeightCap("BMX-3", 20000, 450)).toBe(450);
+  });
+
+  it("steps back above 40 ft in B-2 and BMX-3, not in B-1 or BMX-4", () => {
+    expect(zoneStepBack("B-2")).toBeDefined();
+    expect(zoneStepBack("BMX-3")).toBeDefined();
+    expect(zoneStepBack("B-1")).toBeUndefined();
+    expect(zoneStepBack("BMX-4")).toBeUndefined();
   });
 });
