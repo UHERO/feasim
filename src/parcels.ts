@@ -158,7 +158,14 @@ function todTierEnvelope(
   opts: TodEnvelopeOpts = {}
 ): Envelope {
   const tier = opts.tier ?? "base";
-  const base_height = parcel.height;
+  // the zoned height, less what the district's own rules don't allow on this
+  // lot (BMX-4 above 350 ft), as in the other pathways. IPD-T approval sets its
+  // own height from there (§ 21-9.100-5(e)(2))
+  const base_height = zoneHeightCap(
+    parcel.zone_class,
+    parcel.lot_sqft,
+    parcel.height
+  );
 
   if (!(base_height > 0)) {
     return {

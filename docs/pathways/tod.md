@@ -77,6 +77,8 @@ Underlying FAR: I-1 1.0, I-2 and I-3 2.5, IMX-1 1.5. All 1,158 industrial parcel
 
 PD-T heights come from the TOD zoning map's parenthetical (bonus) height; IPD-T heights come from the station plan where we have its figures, otherwise from doubling. No tier ever drops below the zoned height.
 
+**BMX-4 above 350 ft.** The zoned height starts at 350 ft at most on lots under 35,000 sq ft, as in the other pathways (§ 21-3.120-1(a)(1)). 63 parcels, all IPD-T, are zoned higher; at Base, and where a lot can't be approved, they take 350 ft. IPD-T Approval goes to the station plan's height from there (§ 21-9.100-5(e)(2)), or keeps 350 ft where that is higher: whether § 21-3.120-1 also limits an approved project is not settled, and the model assumes it does not. No result changes at default settings, since FAR stops these buildings first (the tallest is 330 ft).
+
 **PD-T parenthetical heights.** 598 parcels carry one (`tod_map_bonus_height`). Minor and major permit heights are capped at it. PD-T Approval reaches it. Where a PD-T parcel has none (82 parcels, mostly in Waipahu), the two tools read the law differently:
 
 | Tool | PD-T Approval height with no parenthetical | Why |

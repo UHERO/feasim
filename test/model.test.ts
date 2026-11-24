@@ -2005,6 +2005,29 @@ describe("business district rules (Table 21-3.4, § 21-3.110-1, § 21-3.120-1, �
     expect(parcelInputs("bill6", lot, { height_limit: 400 }).height_limit).toBe(400);
   });
 
+  it("starts TOD lots from the same BMX-4 height", () => {
+    const lot: Parcel = {
+      lot_sqft: 10000, zone_class: "BMX-4", height: 450, tod_regime: "ipdt", slu_urban: true, station_area: "Downtown", tod_precinct: "core",
+    };
+    const height = (p: Parcel, tier: (typeof TIERS)[number]) => pathwayEnvelope("tod", p, { tier }).height_limit;
+    // base, and approval a small lot can't get
+    for (const tier of TIERS) expect(height(lot, tier), tier).toBe(350);
+    // 35,000 sq ft or more keeps its zoned height, as do other zones
+    for (const tier of TIERS) {
+      expect(height({ ...lot, lot_sqft: 35000 }, tier), tier).toBe(450);
+      expect(height({ ...lot, zone_class: "BMX-3" }, tier), tier).toBe(450);
+    }
+    // approval goes to the plan's height (§ 21-9.100-5(e)(2)(B)): 400 ft in
+    // Downtown's core, 250 ft in its TIZ, where the existing 350 ft prevails
+    const mid = { ...lot, lot_sqft: 25000 };
+    expect(height(mid, "base")).toBe(350);
+    expect(height(mid, "with_benefits")).toBe(400);
+    expect(height({ ...mid, tod_precinct: "tiz" }, "with_benefits")).toBe(350);
+    // a lower zoned height is untouched, and a lever can still go above the cap
+    expect(height({ ...lot, height: 200 }, "base")).toBe(200);
+    expect(parcelInputs("tod", lot, { height_limit: 400 }).height_limit).toBe(400);
+  });
+
   it("allows BMX-4 above 350 ft only on lots of 35,000 sq ft or more", () => {
     expect(zoneHeightCap("BMX-4", 20000, 450)).toBe(350);
     expect(zoneHeightCap("BMX-4", 40000, 450)).toBe(450);
