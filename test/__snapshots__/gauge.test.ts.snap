@@ -62,8 +62,8 @@ exports[`gauge: TOD on real parcels > matches the snapshot at every tier 1`] = `
   {
     "status": {
       "eligible": 84,
-      "ineligible": 49,
-      "not_applicable": 9,
+      "ineligible": 39,
+      "not_applicable": 19,
     },
     "tier": "with_benefits",
     "totals": {

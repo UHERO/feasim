@@ -49,7 +49,7 @@ Every parcel gets one of four statuses at its regime's tier, checked in this ord
 | --- | --- | --- | --- | --- |
 | Not modeled | The parcel data has no height limit | Nothing | Gray | Left out |
 | Not applicable | Housing is not permitted in the zone at this tier (see Industrial zones) | 0 units | Orange | Left out |
-| Ineligible | Outside every TOD boundary; zone not in § 21-9.100-5(b)(5); lot under 20,000 sq ft (except PD-T minor and major permits); or not entirely in the State urban district | The base zoning envelope | Feasibility color | Counted |
+| Ineligible | Outside every TOD boundary; zone not in § 21-9.100-5(b)(5); lot under 20,000 sq ft (except PD-T minor and major permits); or not entirely in the State urban district. IPD-T industrial lots that fail these are not applicable instead (see Industrial zones) | The base zoning envelope | Feasibility color | Counted |
 | Eligible | Clears every check | The tier's envelope | Feasibility color | Counted |
 
 Eligible districts (§ 21-9.100-5(b)(5)): A-1, A-2, A-3, AMX-1, AMX-2, AMX-3, B-1, B-2, BMX-3, BMX-4, resort, I-1, I-2, I-3 and IMX-1. The 20,000 sq ft minimum is applied per lot: the model does not combine adjacent lots into one project, which the law allows.
@@ -62,8 +62,10 @@ Housing in an industrial zone needs a TOD permit, and under PD-T only IMX-1 can 
 
 | Zone | PD-T Base | PD-T Minor, Major, Approval | IPD-T Base | IPD-T Approval |
 | --- | --- | --- | --- | --- |
-| I-1, I-2, I-3 | Not applicable | Not applicable | Not applicable | Eligible (BMX-3 uses) |
-| IMX-1 | Not applicable | Eligible, capped at 10 units | Not applicable | Eligible, no unit cap |
+| I-1, I-2, I-3 | Not applicable | Not applicable | Not applicable | Eligible (BMX-3 uses); not applicable if the lot can't be approved |
+| IMX-1 | Not applicable | Eligible, capped at 10 units | Not applicable | Eligible, no unit cap; not applicable if the lot can't be approved |
+
+An IPD-T industrial lot that can't be approved (under 20,000 sq ft, or not entirely in the State urban district) has no housing at any tier, because without approval its zoning is the underlying industrial zoning. In the Citywide View's parcel set that is 626 of the 1,054 IPD-T industrial parcels, 621 of them under 20,000 sq ft.
 
 The IMX-1 cap is passed to the Housing Policy Simulator as `max_units`, which also shrinks the building to the floor area 10 units need. The law places those units above the ground floor; the model does not force a non-residential ground floor. On very large IMX-1 lots (several exceed 400,000 sq ft) the cap makes PD-T projects infeasible.
 

@@ -714,6 +714,22 @@ describe("TOD pathway", () => {
       expect(todNotApplicableReason(TOD.ipdtIndustrial, tier)).toMatch(/needs IPD-T approval/);
     }
     expect(todNotApplicableReason(TOD.ipdtIndustrial, "with_benefits")).toBeNull();
+    // and a lot that can't be approved has no housing at any tier
+    for (const zone_class of ["I-1", "I-2", "I-3", "IMX-1"]) {
+      const small = { ...TOD.ipdtIndustrial, zone_class, lot_sqft: 10000 };
+      const notUrban = { ...TOD.ipdtIndustrial, zone_class, slu_urban: false };
+      expect(todNotApplicableReason(small, "with_benefits"), zone_class).toMatch(/needs IPD-T approval: .*20,000 sqft minimum/);
+      expect(todNotApplicableReason(notUrban, "with_benefits"), zone_class).toMatch(/needs IPD-T approval: .*urban district/);
+      for (const tier of TIERS)
+        for (const lot of [small, notUrban]) {
+          expect(pathwayEnvelope("tod", lot, { tier }), `${zone_class} ${tier}`).toMatchObject({ status: "not_applicable", max_units: 0 });
+          expect(calcParcel("tod", lot, {}, { tier }).max_units, `${zone_class} ${tier}`).toBe(0);
+        }
+      // at exactly the minimum, approval is possible
+      expect(todNotApplicableReason({ ...small, lot_sqft: 20000 }, "with_benefits"), zone_class).toBeNull();
+    }
+    // a small lot in a zone that allows housing keeps its zoning instead
+    expect(pathwayEnvelope("tod", TOD.smallLot, { tier: "with_benefits" }).status).toBe("ineligible");
     // other zones: always applicable
     for (const tier of TIERS) expect(todNotApplicableReason(TOD.ipdtCore, tier)).toBeNull();
   });

@@ -123,13 +123,18 @@ export function todNotApplicableReason(
     return null;
   if (residentialUse(parcel.zone_class, parcel.tod_regime) === "not_permitted")
     return `multi-unit dwelling is not permitted in ${parcel.zone_class} under PD-T`;
-  // IPD-T has no special district permits: anything short of approval is base
-  if (parcel.tod_regime === "pdt" ? tier !== "base" : tier === "with_benefits")
-    return null;
   // Table 21-9.8: housing in IMX-1 needs a minor special district permit
   if (parcel.tod_regime === "pdt")
-    return "IMX-1: housing needs a minor special district permit (Table 21-9.8)";
-  return `housing in ${parcel.zone_class} needs IPD-T approval`;
+    return tier !== "base"
+      ? null
+      : "IMX-1: housing needs a minor special district permit (Table 21-9.8)";
+  // IPD-T has no special district permits: anything short of approval is base,
+  // and base bars housing (Table 21-5.1). A lot that can't be approved (under
+  // 20,000 sq ft, or not entirely urban) is base at every tier
+  const needs = `housing in ${parcel.zone_class} needs IPD-T approval`;
+  if (tier !== "with_benefits") return needs;
+  const ineligible = todIneligibleReason(parcel);
+  return ineligible ? `${needs}: ${ineligible}` : null;
 }
 
 function todEnvelope(

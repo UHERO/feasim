@@ -22,6 +22,7 @@ import {
   pathwayEnvelope,
   PDT_FRONT_NO_PARKING_FT,
   roundHalfUp,
+  todIneligibleReason,
   type Parcel,
   type ParcelOutput,
   type ProgramId,
@@ -240,6 +241,18 @@ describe("gauge: TOD on real parcels", () => {
         for (const tier of TIERS) expect(pathwayEnvelope("tod", parcel, { tier }).status).toBe("not_applicable");
     }
     expect(checked).toBeGreaterThan(20);
+  });
+
+  it("builds no housing on IPD-T industrial lots that can't be approved", () => {
+    const lots = tod.filter(
+      (p) => p.tod_regime === "ipdt" && INDUSTRIAL.includes(p.zone_class) && todIneligibleReason(p) !== null
+    );
+    expect(lots.length).toBeGreaterThan(0);
+    for (const parcel of lots)
+      for (const tier of TIERS) {
+        expect(pathwayEnvelope("tod", parcel, { tier }).status, `${parcel.tmk} ${tier}`).not.toBe("ineligible");
+        expect(calcParcel("tod", parcel, {}, { tier }).max_units, `${parcel.tmk} ${tier}`).toBe(0);
+      }
   });
 
   it("caps IMX-1 under PD-T at the unit limit", () => {
