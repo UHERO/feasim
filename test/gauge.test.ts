@@ -261,8 +261,8 @@ describe("gauge: TOD on real parcels", () => {
     for (const parcel of imx)
       for (const tier of TIERS) {
         const env = pathwayEnvelope("tod", parcel, { tier });
-        if (env.status !== "eligible") continue;
-        expect(env.max_units, `${parcel.tmk} ${tier}`).toBe(IMX1_PDT_MAX_UNITS);
+        // no housing at base, 10 units at every tier above it
+        expect(env.max_units, `${parcel.tmk} ${tier}`).toBe(tier === "base" ? 0 : IMX1_PDT_MAX_UNITS);
         expect(calcParcel("tod", parcel, {}, { tier }).max_units).toBeLessThanOrEqual(IMX1_PDT_MAX_UNITS);
       }
   });
