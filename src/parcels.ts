@@ -23,6 +23,7 @@ import {
   openSpaceBonusOver,
   openSpaceRatio,
   zoneHeightCap,
+  NONRESIDENTIAL_REQUIRED_ZONES,
   residentialUse,
   todHeightLimit,
   todHeightPdt,
@@ -82,6 +83,9 @@ export interface Envelope {
   open_space_bonus?: number;
   /** FAR without that bonus, where it isn't max_far - open_space_bonus */
   far_without_bonus?: number;
+  /** B-1 and B-2 with IPD-T approval: BMX-3 uses, so § 21-5.50-1(c)'s
+   *  nonresidential space isn't required (§ 21-9.100-5(d)(1)) */
+  bmx3_uses?: boolean;
   /** PD-T: no ground-floor parking within this distance of the front, ft */
   front_no_parking_ft?: number;
 }
@@ -300,6 +304,9 @@ function todTierEnvelope(
       plan_far != null
         ? undefined
         : calcFarTod(parcel.zone_class, parcel.lot_sqft, 0),
+    ...(NONRESIDENTIAL_REQUIRED_ZONES.includes(parcel.zone_class) && {
+      bmx3_uses: true,
+    }),
   };
 }
 
@@ -482,6 +489,7 @@ export function parcelInputs(
     if (set.max_far == null)
       inputs.far_without_bonus = envelope.far_without_bonus;
     inputs.front_no_parking_ft = envelope.front_no_parking_ft;
+    if (envelope.bmx3_uses) inputs.bmx3_uses = true;
   } else if (envelope.open_space_bonus !== undefined) {
     inputs.open_space_bonus = envelope.open_space_bonus;
   }

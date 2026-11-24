@@ -78,6 +78,9 @@ import {
   zoneStepBack,
   openSpaceRatio,
   zoneHeightCap,
+  MAX_GROUND_LOBBY_SQFT,
+  minNonresidentialSqft,
+  nonresidentialRequired,
 } from "../src";
 import * as feasim from "../src";
 import {
@@ -1407,7 +1410,8 @@ describe("open-space bonus", () => {
   );
 
   it.each(cases)("%s %s at %i ft keeps the better of with and without the bonus", (program, zone, height) => {
-    const inputs = parcelInputs(program, site(zone, height), {}, { tier: "with_benefits" });
+    // one B-2 housing option (§ 21-5.50-1(c)), so only the bonus varies
+    const inputs = parcelInputs(program, site(zone, height), { business_housing: "above" }, { tier: "with_benefits" });
     const bonus = inputs.open_space_bonus ?? 0;
     expect(bonus).toBeGreaterThan(0);
     const withBonus = RUN[program](inputs);
@@ -1464,7 +1468,8 @@ describe("open-space bonus", () => {
   });
 
   describe("open_space_bonus_mode", () => {
-    const levers = { unit_type: "one_bb_100", parking_ratio: 0.5 };
+    // one B-2 housing option (§ 21-5.50-1(c)), so only the bonus varies
+    const levers = { unit_type: "one_bb_100", parking_ratio: 0.5, business_housing: "above" } as const;
 
     it.each(cases)("%s %s at %i ft: on takes it, off doesn't, auto picks", (program, zone, height) => {
       const inputs = parcelInputs(program, site(zone, height), levers, { tier: "with_benefits" });
@@ -1746,9 +1751,177 @@ describe("ground-floor retail in business districts", () => {
   it.each(["bill6", "standard", "h201"] as const)("%s builds retail in B-1 and B-2 when it's on", (program) => {
     for (const zone of ["B-1", "B-2"]) {
       expect(calcParcel(program, lot(zone), retail).net_commercial_sqft, zone).toBeGreaterThan(0);
-      expect(calcParcel(program, lot(zone)).net_commercial_sqft, zone).toBe(0);
     }
+    // B-1 and B-2 must build some whether it's on or not (§ 21-5.50-1(c))
+    for (const zone of ["BMX-3", "BMX-4"]) expect(calcParcel(program, lot(zone)).net_commercial_sqft, zone).toBe(0);
     expect(calcParcel(program, lot("A-2"), retail).net_commercial_sqft).toBe(0);
+  });
+});
+
+describe("B-1 and B-2 nonresidential space (§ 21-5.50-1(c))", () => {
+  const ACRE = 43560;
+  const FAR_PROGRAMS = ["bill6", "standard", "h201"] as const;
+  const LOTS: Parcel[] = ["B-1", "B-2"].flatMap((zone_class) =>
+    [5000, 20000, 2 * ACRE, 5 * ACRE, 10 * ACRE].map((lot_sqft) => ({
+      zone_class,
+      lot_sqft,
+      height: zone_class === "B-1" ? 40 : 60,
+    }))
+  );
+  const name = (p: Parcel) => `${p.zone_class} ${p.lot_sqft}`;
+  const retail = (r: ParcelOutput) => r.net_commercial_sqft / 0.8;
+
+  it("sets option (B)'s minimum by lot size", () => {
+    expect(minNonresidentialSqft(10000)).toBe(2000);
+    expect(minNonresidentialSqft(3 * ACRE)).toBeCloseTo(0.2 * 3 * ACRE, 6);
+    // over 3 acres: 10,000 sqft or 0.05 FAR
+    expect(minNonresidentialSqft(4 * ACRE)).toBe(10000);
+    expect(minNonresidentialSqft(6 * ACRE)).toBeCloseTo(0.05 * 6 * ACRE, 6);
+    // over 7 acres: 40,000 sqft or 0.05 FAR
+    expect(minNonresidentialSqft(8 * ACRE)).toBe(40000);
+    expect(minNonresidentialSqft(20 * ACRE)).toBeCloseTo(0.05 * 20 * ACRE, 6);
+  });
+
+  it("applies to B-1 and B-2 only, and not to an approved IPD-T project", () => {
+    for (const zone of ["B-1", "B-2"]) {
+      expect(nonresidentialRequired(zone), zone).toBe(true);
+      expect(nonresidentialRequired(zone, true), zone).toBe(false);
+    }
+    for (const zone of ["A-2", "AMX-2", "BMX-3", "BMX-4", "IMX-1", "Resort"])
+      expect(nonresidentialRequired(zone), zone).toBe(false);
+  });
+
+  it.each(FAR_PROGRAMS)("%s: no building is all housing, whatever the levers", (program) => {
+    for (const lot of LOTS)
+      for (const levers of [
+        {},
+        { parking_ratio: 0 },
+        { include_retail: true },
+        { include_retail: true, retail_share: 0 },
+        { open_space_bonus_mode: "off" },
+      ] as Partial<SliderInputs>[]) {
+        const r = calcParcel(program, lot, levers);
+        expect(r.max_units, name(lot)).toBeGreaterThan(0);
+        expect(retail(r), name(lot)).toBeGreaterThan(0);
+        if (r.business_housing === "min_floor_area")
+          expect(retail(r), name(lot)).toBeGreaterThanOrEqual(minNonresidentialSqft(lot.lot_sqft) - 1e-6);
+        else expect(r.business_housing, name(lot)).toBe("above");
+        // the retail counts toward FAR, and the building stays in its height
+        expect(r.buildable_sqft, name(lot)).toBeLessThanOrEqual(pathwayEnvelope(program, lot).max_far * lot.lot_sqft + 1);
+        expect(r.built_height, name(lot)).toBeLessThanOrEqual(r.height_limit);
+      }
+  });
+
+  it("takes the option with the higher residual land value, or more units where neither pencils", () => {
+    for (const lot of LOTS) {
+      // with no bonus in play, only the housing option varies
+      const run = (business_housing?: "above" | "min_floor_area") =>
+        calcParcel("bill6", lot, { business_housing, open_space_bonus_mode: "off" });
+      const above = run("above");
+      const by_area = run("min_floor_area");
+      const r = run();
+      expect(above.business_housing).toBe("above");
+      expect(by_area.business_housing).toBe("min_floor_area");
+      if (above.rlv > 0 || by_area.rlv > 0) expect(r.rlv, name(lot)).toBe(Math.max(above.rlv, by_area.rlv));
+      else expect(r.max_units, name(lot)).toBe(Math.max(above.max_units, by_area.max_units));
+      expect(run("above")).toEqual(calcParcel("bill6", lot, { business_housing: "above", open_space_bonus_mode: "off" }));
+    }
+  });
+
+  it("(A) keeps housing off the ground floor, with a small shop and a lobby of at most 1,500 sqft", () => {
+    for (const parking_ratio of [0, 0.5, 1.5]) {
+      const plates = [8000, 8000, 8000, 8000];
+      const base = { plates, far_cap: 1e9, unit_size: 400, parking_ratio, retail_cap: 1000, retail_share: 0.1 };
+      const env = podiumEnvelope({ ...base, housing_above: true });
+      expect(env.retail_sqft, `${parking_ratio}`).toBe(800);
+      expect(env.lobby_sqft, `${parking_ratio}`).toBeLessThanOrEqual(MAX_GROUND_LOBBY_SQFT);
+      // three floors above the ground at most
+      expect(env.residential_sqft, `${parking_ratio}`).toBeLessThanOrEqual(3 * 8000);
+      expect(env.built_floors, `${parking_ratio}`).toBeLessThanOrEqual(4);
+    }
+    // one storey can't put housing above anything
+    expect(
+      podiumEnvelope({ plates: [8000], far_cap: 1e9, unit_size: 400, parking_ratio: 0, retail_cap: 1000, retail_share: 0.1, housing_above: true }).units
+    ).toBe(0);
+  });
+
+  it("(A) sizes the shop at the default 10% of the ground floor; the retail lever overrides it", () => {
+    const big: Parcel = { zone_class: "B-2", lot_sqft: 5 * ACRE, height: 60 };
+    const small: Parcel = { zone_class: "B-2", lot_sqft: 5000, height: 60 };
+    const above = (p: Parcel, levers: Partial<SliderInputs> = {}) =>
+      retail(calcParcel("bill6", p, { business_housing: "above", open_space_bonus_mode: "off", ...levers }));
+    for (const p of [big, small]) {
+      const { height_limit } = pathwayEnvelope("bill6", p);
+      const [ground] = floorPlates({
+        floors: height_limit / 10,
+        floor_height: 10,
+        height_limit,
+        lot_sqft: p.lot_sqft,
+        coverage_plate: p.lot_sqft,
+        setback: 10,
+        stepback: zoneStepBack(p.zone_class),
+      });
+      expect(above(p), name(p)).toBeCloseTo(0.1 * ground, 6);
+      // the toggle at its default 10% builds the same shop; the lever alone does nothing
+      expect(above(p, { include_retail: true }), name(p)).toBeCloseTo(0.1 * ground, 6);
+      expect(above(p, { retail_share: 0.3 }), name(p)).toBeCloseTo(0.1 * ground, 6);
+      expect(above(p, { include_retail: true, retail_share: 0.2 }), name(p)).toBeCloseTo(0.2 * ground, 6);
+    }
+    // the slider at 0% is the same as the toggle off
+    for (const p of [big, small])
+      expect(above(p, { include_retail: true, retail_share: 0 })).toBe(above(p));
+  });
+
+  it("(B) builds no housing where its nonresidential space doesn't fit", () => {
+    const r = podiumEnvelope({ plates: [500, 500, 500], far_cap: 1e9, unit_size: 400, parking_ratio: 0, retail_cap: 0, retail_share: 0, retail_min: 1000 });
+    expect(r.units).toBe(0);
+  });
+
+  it("required retail earns rent and, off exempt lots, shares stalls at the Table 21-6.2 rate, with the toggle off or on", () => {
+    const lot: Parcel = { zone_class: "B-2", lot_sqft: 20000, height: 60 };
+    for (const program of FAR_PROGRAMS) {
+      const r = calcParcel(program, lot, { business_housing: "min_floor_area" });
+      expect(r.retail_egi, program).toBeGreaterThan(0);
+      const ratio = DEFAULT_INPUTS[program].parking_ratio!;
+      expect(r.parking_stalls, program).toBe(roundHalfUp(0.9 * (ratio * r.max_units + retail(r) / 500)));
+      const on = calcParcel(program, lot, { business_housing: "min_floor_area", include_retail: true });
+      expect(on.parking_stalls, program).toBe(roundHalfUp(0.9 * (ratio * on.max_units + retail(on) / 500)));
+      // the legal minimum takes the same rate
+      const legal = calcSingle({ ...parcelInputs(program, lot, { business_housing: "min_floor_area" }), parking_ratio: undefined });
+      expect(legal.parking_stalls, program).toBe(roundHalfUp(0.9 * (legalParkingRatio("studio50_1br50") * legal.max_units + retail(legal) / 500)));
+      // an exempt lot's retail needs no stalls, so there is nothing to share
+      const exempt = calcParcel(program, { ...lot, parking_exempt: true }, { business_housing: "min_floor_area" });
+      expect(exempt.parking_stalls, program).toBe(roundHalfUp(ratio * exempt.max_units));
+      // (A)'s default shop is the toggle's default, so the two agree
+      expect(calcParcel(program, lot, { business_housing: "above", include_retail: true }), program).toEqual(
+        calcParcel(program, lot, { business_housing: "above" })
+      );
+    }
+  });
+
+  it("TOD: only an approved IPD-T project is exempt", () => {
+    const ipdt: Parcel = { zone_class: "B-2", lot_sqft: 30000, height: 60, tod_regime: "ipdt", slu_urban: true, station_area: "Kalihi" };
+    const run = (p: Parcel, tier: (typeof TIERS)[number]) => calcParcel("tod", p, {}, { tier });
+    expect(pathwayEnvelope("tod", ipdt, { tier: "with_benefits" }).bmx3_uses).toBe(true);
+    expect(run(ipdt, "with_benefits").net_commercial_sqft).toBe(0);
+    expect(run(ipdt, "with_benefits").business_housing).toBeUndefined();
+    expect(run(ipdt, "base").net_commercial_sqft).toBeGreaterThan(0);
+    // can't be approved, so not exempt
+    for (const p of [{ ...ipdt, lot_sqft: 10000 }, { ...ipdt, slu_urban: false }])
+      expect(run(p, "with_benefits").net_commercial_sqft).toBeGreaterThan(0);
+    // PD-T keeps the regular use table at every tier (§ 21-9.100-7)
+    for (const tier of TIERS) expect(run({ ...ipdt, tod_regime: "pdt" }, tier).net_commercial_sqft, tier).toBeGreaterThan(0);
+    // not a B district: no flag, no shop
+    expect(pathwayEnvelope("tod", { ...ipdt, zone_class: "BMX-3" }, { tier: "with_benefits" }).bmx3_uses).toBeUndefined();
+  });
+
+  it("leaves Bill 7 and the other districts alone", () => {
+    expect(calcParcel("bill7", { zone_class: "B-2", lot_sqft: 10000, height: 60 }).net_commercial_sqft).toBe(0);
+    for (const zone_class of ["A-2", "BMX-3", "BMX-4"]) {
+      const p: Parcel = { zone_class, lot_sqft: 20000, height: 60 };
+      expect(calcParcel("bill6", p, { business_housing: "min_floor_area" })).toEqual(calcParcel("bill6", p));
+      expect(calcParcel("bill6", p).business_housing).toBeUndefined();
+    }
   });
 });
 

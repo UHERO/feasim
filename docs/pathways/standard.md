@@ -10,7 +10,7 @@ This pathway is baseline development under the apartment district standards as t
 | Open-space bonus | B-2 and BMX-3 up to 3.5, BMX-4 up to 7.5, as in Standard (see [Open-space bonus](../simulator-logic.md#open-space-bonus)) |
 | Lot coverage | Apartment and AMX districts: 60% of lots under 7,500 sq ft, 50% of lots up to 20,000 sq ft, and 40% above. Business districts 100%. The Waikiki precincts keep 35–50% of the lot open (see [Special districts](special-districts.md)) |
 | Height | The zoned height in the Citywide View, which the Max Height lever adds to or subtracts from; the Max Height slider in the Project View (default 30 ft). BMX-4 goes above 350 ft only on lots of 35,000 sq ft or more (§ 21-3.120-1); the Max Height lever can still go above it |
-| Ground-floor retail | Allowed in AMX-1, AMX-2, AMX-3, B-1, B-2, BMX-3, BMX-4 and the Waikiki Apartment Mixed Use Subprecinct |
+| Ground-floor retail | Allowed in AMX-1, AMX-2, AMX-3, B-1, B-2, BMX-3, BMX-4 and the Waikiki Apartment Mixed Use Subprecinct. B-1 and B-2 housing must include some nonresidential space: see [Nonresidential space in B-1 and B-2](../simulator-logic.md#nonresidential-space-in-b-1-and-b-2--21-550-1c) |
 | Unit cap | None |
 
 **FAR formulas.** Lot area is in sq ft:

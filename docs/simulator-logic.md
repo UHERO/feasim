@@ -110,8 +110,9 @@ Each limit is a cap, and the building is the largest one that fits under all of 
 
 Units built are the fewest any of these allows. Raising a limit that isn't the binding one leaves the building and its results unchanged: Max FAR on a lot its height already caps, or Setbacks on a lot FAR already caps, for example. Loading and bicycle parking are sized for the units built (see [Loading spaces](#loading-spaces--21-6110-table-21-65)), so they don't change when a limit that doesn't bind is raised.
 
-Two choices are the model's, not limits:
+Three choices are the model's, not limits:
 - **The open-space bonus** in B-2, BMX-3 and BMX-4 trades ground for floor area, and the model takes it only where it raises the residual land value (see [Open-space bonus](#open-space-bonus)).
+- **The nonresidential option** in B-1 and B-2 (see [Nonresidential space in B-1 and B-2](#nonresidential-space-in-b-1-and-b-2--21-550-1c)).
 - **Units:** where a limit is raised and more units fit, the model builds them, even if the extra units add more cost than value. A developer could choose to build fewer.
 
 ### Lot coverage
@@ -120,14 +121,14 @@ Each pathway sets its own lot coverage limit, listed in the Envelope section of 
 
 ### Retail space
 
-Ground-floor retail is off by default and is turned on with the Use Mix toggle. It is allowed only in the mixed-use zones, up to a share of the lot:
+Ground-floor retail is off by default and is turned on with the Use Mix toggle, except in B-1 and B-2, where housing needs some nonresidential space (see [Nonresidential space in B-1 and B-2](#nonresidential-space-in-b-1-and-b-2--21-550-1c)). It is allowed only in the mixed-use and business zones, up to a share of the lot:
 
 | Zone | Most retail allowed |
 | --- | --- |
 | AMX-1 | 30% of lot area |
 | AMX-2 | 40% of lot area |
-| AMX-3, BMX-3, BMX-4, Waikiki Apartment Mixed Use | 60% of lot area |
-| A-1, A-2, A-3, B-1, B-2 | None |
+| AMX-3, B-1, B-2, BMX-3, BMX-4, Waikiki Apartment Mixed Use | 60% of lot area |
+| A-1, A-2, A-3 | None |
 
 Retail built = the smallest of that cap, the Ground-Floor Retail share (default 10%) of the ground floor, and the FAR cap. Retail rent is entered in $ per sq ft per month (default $5) and earns on its net area.
 
@@ -145,6 +146,7 @@ B-1, B-2, BMX-3 and BMX-4 follow Table 21-3.4 and §§ 21-3.110-1, 21-3.120-1 an
 - Open-space bonus up to 3.5 FAR in B-2 and BMX-3 and 7.5 in BMX-4, none in B-1; each square foot of public open space earns 5 sq ft of floor area (10 in BMX-4). See [Open-space bonus](#open-space-bonus).
 - Height: the zoned height in the parcel data, which the Max Height lever adds to or subtracts from. B-1 parcels are 40 ft (Table 21-3.4); 18 B-1 lots matched to a higher height-map zone were checked and set to 40 ft. BMX-4 starts at 350 ft at most on lots under 35,000 sq ft (§ 21-3.120-1(a)(1)). These are starting heights, not caps: as in every district, a user can raise the height to test a taller building.
 - Step-back above 40 ft (1 ft per 10 ft) in B-2 and BMX-3. None in B-1 or BMX-4.
+- Nonresidential space in B-1 and B-2 (§ 21-5.50-1(c)), next.
 
 **Not modeled:**
 
@@ -154,6 +156,31 @@ B-1, B-2, BMX-3 and BMX-4 follow Table 21-3.4 and §§ 21-3.110-1, 21-3.120-1 an
 - Above 350 ft in BMX-4: the major special district permit and the 35% of the lot kept as public open space (§ 21-3.120-1(a)(3), (b)).
 - The 5 ft front yard for structures up to 12 ft tall, and open space or an arcade in place of the front yard on streets wider than 50 ft (Table 21-3.4, note 5).
 - Yards that follow the adjoining district's dwelling yards (Table 21-3.4, notes 3 and 4).
+
+#### Nonresidential space in B-1 and B-2 (§ 21-5.50-1(c))
+
+A B-1 or B-2 lot can't be all housing. Table 21-5.1 permits multi-unit dwellings there subject to § 21-5.50-1(c) (Ord. 25-2, in effect since January 3, 2025), which gives a project two options. BMX-3 and BMX-4 permit them outright.
+
+| Option | The law | The model |
+| --- | --- | --- |
+| (A) Housing above, `above` | All housing on consecutive floors above all nonresidential uses, with at least one nonresidential use. A residential lobby of up to 1,500 sq ft may be on the ground floor. No minimum size | No housing on the ground floor. It holds a shop, parking and loading, and a lobby of up to 1,500 sq ft; any ground left over is open. The shop is 10% of the ground floor, the Ground-Floor Retail default (`DEFAULT_RETAIL_SHARE`, an assumption) |
+| (B) Minimum floor area, `min_floor_area` | Lots of 3 acres or less: 0.2 FAR. Over 3 and under 7 acres: the greater of 10,000 sq ft and 0.05 FAR. Over 7 acres: the greater of 40,000 sq ft and 0.05 FAR. Housing can go anywhere | That much ground-floor retail, beside housing or parking (`minNonresidentialSqft`). Where it doesn't fit on the ground floor, (B) isn't available. Exactly 7 acres, which the law leaves out, takes the larger minimum |
+
+**Which option:** the model runs both and keeps the higher residual land value, or the one with more units where neither pencils, as for the open-space bonus. `business_housing` on the result is the option taken; as an input, "above" or "min_floor_area" forces one ("auto" is the default).
+
+**Retail that is required** is built whether or not the Use Mix toggle is on. It counts toward FAR, costs and earns what any retail does, and needs stalls off exempt lots and loading. With the toggle on, the Ground-Floor Retail share sets its size, but never below what option (B) needs; a share of 0% is the same as the toggle off. The slider is hidden while the toggle is off, so the default 10% applies then.
+
+**Where it applies:** Standard, Before Ord. 26-7, 201H (the model assumes no project-specific exemption) and TOD, except an IPD-T project with approval: it takes BMX-3 uses (§ 21-9.100-5(d)(1)), which is our reading and is not confirmed with the Department of Planning and Permitting. IPD-T lots at Base or that can't be approved, and all PD-T lots (§ 21-9.100-7), are covered. Bill 7 sets its own standards and has no B-1 or B-2 parcels.
+
+**Effect:** on the Citywide View's B-1 and B-2 parcels under Standard at default settings, units fall 6.8% in B-1 (39,612 to 36,907) and 0.3% in B-2 (257,286 to 256,559), 0.2% of all Standard units. Units rated strong fall more, from 749,616 to 652,728 across Standard (188,411 to 83,198 in B-2): many B-2 lots sit within a few hundredths of a point of the return on cost they need, so the space moves them to marginal. That count is sensitive to the shop's size and to the joint-use rate below.
+
+**Assumptions and gaps:**
+
+- The size of (A)'s shop, since the law sets none.
+- Required retail takes Table 21-6.2's 90% joint-use rate off exempt lots, as retail turned on with the toggle does, so "Housing only" and "Ground floor retail" at 10% nearly agree. The law reduces *required* stalls; the default Parking lever is above the legal minimum, and the model takes 10% off it too. Some B-2 lots therefore build a few more units than they would with no shop.
+- At low parking most of (A)'s ground floor is empty: the shop takes 10%, the lobby at most 1,500 sq ft, and with no stalls the rest is left open (about three quarters of it in both districts with the Parking lever at 0, and under 10% at the default). That is legal, but a developer would probably build more retail there. Filling it would be a separate modeling choice.
+- Retail stays on the ground floor. The law lets (B)'s space go on any floor.
+- HRS § 46-4.6 permits housing in commercial zones "notwithstanding any law to the contrary", but lets counties limit it to floors above the ground floor and set development standards. How it bears on the nonresidential requirement is a legal question; the model follows the city's rule.
 
 **Lots under 5,000 sq ft:** Table 21-3.4 sets a 5,000 sq ft minimum lot area, but about 800 B and BMX parcels are smaller. They are existing nonconforming lots, which can still be built on, so the model keeps them.
 
@@ -286,7 +313,7 @@ Dropping stalls from the exempt parcels frees ground and podium floors for units
 ```
 
 - **r:** stalls per unit, set by the Parking lever. It defaults to 0.95 (Bill 7 0.35, TOD and 201H 0.9). With the lever unset, the model uses the legal minimum: the unit mix's average private dwelling area ÷ 1,000. Common areas and accessory recreation areas are excluded (§ 21-6.20(b)(2)(A)), so the unit sizes alone count: studio 300, one-bedroom 500, two-bedroom 700 sq ft.
-- **j:** 0.9 when housing and retail both need stalls (Table 21-6.2, residential with retail/commercial), else 1.
+- **j:** 0.9 when housing and retail both need stalls (Table 21-6.2, residential with retail/commercial), else 1. Retail that B-1 and B-2 require counts, whether or not the Use Mix toggle is on.
 - A fraction of 0.5 or more rounds up (§ 21-6.20(b)(1)).
 
 | Unit mix | Average private area (sq ft) | Minimum stalls per unit |

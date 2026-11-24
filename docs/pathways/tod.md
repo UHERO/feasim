@@ -12,7 +12,7 @@ The TOD pathway models housing on parcels near Honolulu rail stations under two 
 | Open-space bonus | IPD-T only; none under PD-T (see Lot coverage and open-space bonus) |
 | Lot coverage | The underlying zone's (see Lot coverage and open-space bonus) |
 | Height | The tier's height (see Tiers and Heights) |
-| Ground-floor retail | The underlying zone's rules; under IPD-T, retail follows BMX-3 uses (§ 21-9.100-5(d)(1)) |
+| Ground-floor retail | The underlying zone's rules; under IPD-T, retail follows BMX-3 uses (§ 21-9.100-5(d)(1)). B-1 and B-2 housing must include some nonresidential space, except with IPD-T approval: see [Nonresidential space in B-1 and B-2](../simulator-logic.md#nonresidential-space-in-b-1-and-b-2--21-550-1c) |
 | Unit cap | 10 units on IMX-1 under PD-T (see Industrial zones) |
 
 ### Regimes
@@ -238,6 +238,7 @@ The model follows §§ 21-9.100-5, -8 and -10 for FAR, height, eligibility and u
 | East Kapolei regime | Still IPD-T until its special district is adopted | Parcels with a parenthetical are PD-T | Anticipates adoption |
 | State urban district | IPD-T projects must be entirely in it (§ 21-9.100-5(b)(4)), and DPP's [PD-T and IPD-T instructions](https://www.honolulu.gov/dpp/wp-content/uploads/sites/56/2025/12/PD-T-and-IPD-T-Instructions-11.25.25.pdf) (November 2025) also require it for PD-T; the special district permits have no such rule (§ 21-9.100-8, Table 21-9.8) | The same. A minor or major permit counts the whole lot, though State land use law can limit housing on the part outside the district | Upper bound for the 19 PD-T lots partly outside it where housing is allowed |
 | Combining lots | Several lots, even across a street, can form one 20,000 sq ft project (§ 21-9.100-5(b)(3), -10(a)(1)) | Each lot stands alone | Small lots understated |
+| B-1 and B-2 under IPD-T Approval | Uses "may be any of those uses permitted in the BMX-3" district (§ 21-9.100-5(d)(1)) | Exempt from § 21-5.50-1(c)'s nonresidential space: 30 of the 58 IPD-T B-1 and B-2 lots. The other 28 can't be approved and are not exempt | A reading of the text, not confirmed with DPP |
 | IMX-1 under PD-T | Up to 10 units above the ground floor | 10-unit cap; ground floor not forced non-residential | Slightly optimistic |
 | BMX-4 under IPD-T Approval | Doubling after the bonus would give 15.0; (A) caps FAR at 7.5 | Capped at 7.5 | A reading of open text |
 | PD-T Approval without a parenthetical | Height may not exceed the parenthetical (§ 21-9.100-10(c)(2)) | Citywide View keeps the zoned height; Project View uses the major permit height | Project View optimistic |
