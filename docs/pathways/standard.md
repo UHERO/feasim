@@ -30,9 +30,9 @@ The same zone step-back rules as [Standard](bill6.md#height-setbacks); Ord. 26-7
 
 ## Parking and loading
 
-The same Article 6 requirements as [Standard](bill6.md#parking-and-loading): 1 stall per 1,000 sq ft of dwelling area plus 1 per 500 sq ft of retail, 90% when combined, loading on lots over 7,500 sq ft, and bicycle parking. The § 21-6.20(a) exemption applies parcel by parcel: 6,998 of 9,444 parcels are exempt.
+The same Article 6 requirements as [Standard](bill6.md#parking-and-loading): 1 stall per 1,000 sq ft of dwelling area plus 1 per 500 sq ft of retail, 90% when combined, loading on lots over 7,500 sq ft, and bicycle parking. The § 21-6.20(a) exemption applies parcel by parcel: 8,044 of 11,340 parcels are exempt.
 
-**Impact of the exemption.** Citywide View totals with all one-bedroom units and the Parking lever unset, retail off, with the Article 6 minimum on every parcel and then with the exemption applied: stalls fall from 445,399 to 78,049, units rise from 886,336 to 1,022,077, and parcels rated strong rise from 93 to 1,987. The default 0.95 ratio puts housing stalls on exempt parcels too, so at the defaults, with retail off, the exemption changes nothing.
+**Impact of the exemption.** Citywide View totals with all one-bedroom units and the Parking lever unset, retail off, with the Article 6 minimum on every parcel and then with the exemption applied: stalls fall from 571,575 to 137,311, units rise from 1,141,132 to 1,320,846, and parcels rated strong rise from 6 to 1,925. The default 0.95 ratio puts housing stalls on exempt parcels too, so at the defaults, with retail off, the exemption changes only 1,022 B-1 and B-2 parcels, which must include retail: it drops that retail's stalls. There it lowers stalls from 1,302,676 to 1,296,186; units go from 1,355,623 to 1,355,607 and strong parcels from 866 to 889.
 
 ## Affordability
 

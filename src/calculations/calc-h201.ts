@@ -152,6 +152,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     housing_above: retail.housing_above,
     unit_size,
     parking_ratio,
+    legal_ratio: sliders.parking_ratio == null,
     ...article6Parking(lot_sqft, sliders.parking_exempt),
   });
   const gross_residential_sqft = env.residential_sqft;

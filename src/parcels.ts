@@ -123,8 +123,10 @@ export function todNotApplicableReason(
   parcel: Parcel,
   tier: TodTier
 ): string | null {
-  if (!parcel.tod_regime || !INDUSTRIAL_ZONES.includes(parcel.zone_class))
-    return null;
+  if (!INDUSTRIAL_ZONES.includes(parcel.zone_class)) return null;
+  // outside the TOD districts nothing lifts Table 21-5.1's bar on housing
+  if (!parcel.tod_regime)
+    return `multi-unit dwelling is not permitted in ${parcel.zone_class} (Table 21-5.1)`;
   if (residentialUse(parcel.zone_class, parcel.tod_regime) === "not_permitted")
     return `multi-unit dwelling is not permitted in ${parcel.zone_class} under PD-T`;
   // Table 21-9.8: housing in IMX-1 needs a minor special district permit

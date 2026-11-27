@@ -83,6 +83,7 @@ function farPathwayHard(
   setback: number,
   hard_cost_per_sqft: number,
   parking_ratio: number,
+  legal_ratio: boolean,
   max_far?: number,
   stepback?: StepBack,
   open_space_bonus = 0,
@@ -117,6 +118,7 @@ function farPathwayHard(
     housing_above: retail.housing_above,
     unit_size: mixUnitSize(unit_type),
     parking_ratio,
+    legal_ratio,
     ...article6Parking(lot_sqft, parking_exempt),
   });
   const gross_residential_sqft = env.residential_sqft;
@@ -422,6 +424,7 @@ export function runFarPathwaySingle(
     setback,
     hard_cost_per_sqft,
     parking_ratio,
+    sliders.parking_ratio == null,
     max_far,
     stepBackOf(sliders, zoneStepBack(zone_class)),
     sliders.open_space_bonus ?? 0,

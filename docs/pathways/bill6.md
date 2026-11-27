@@ -37,12 +37,12 @@ How a step-back is applied storey by storey, with a worked example, is in [Heigh
 | --- | --- |
 | Housing stalls | 1 per 1,000 sq ft of dwelling area (0.5 per one-bedroom), Table 21-6.1 |
 | Retail stalls | 1 per 500 sq ft |
-| Joint use | 90% when housing and retail both need stalls (Table 21-6.2) |
+| Joint use | 90% of the required stalls when housing and retail both need them (Table 21-6.2); a ratio set with the Parking lever is not reduced |
 | Loading | Lots over 7,500 sq ft (Table 21-6.5) |
 | Bicycle parking | Required (§ 21-6.40) |
-| § 21-6.20(a) exemption | Applied parcel by parcel: exempt parcels (Primary Urban Center, Ewa, near rail) need no car stalls but still need loading and bicycle parking. 6,998 of 9,444 Standard parcels are exempt |
+| § 21-6.20(a) exemption | Applied parcel by parcel: exempt parcels (Primary Urban Center, Ewa, near rail) need no car stalls but still need loading and bicycle parking. 8,044 of 11,340 Standard parcels are exempt |
 
-**Impact of the exemption.** Citywide View totals with all one-bedroom units and the Parking lever unset, retail off, with the Article 6 minimum on every parcel and then with the exemption applied: stalls fall from 623,728 to 120,384, units rise from 1,243,569 to 1,444,875, and parcels rated strong rise from 176 to 5,159. The default 0.95 ratio puts housing stalls on exempt parcels too, so at the defaults, with retail off, the exemption changes nothing.
+**Impact of the exemption.** Citywide View totals with all one-bedroom units and the Parking lever unset, retail off, with the Article 6 minimum on every parcel and then with the exemption applied: stalls fall from 750,853 to 180,124, units rise from 1,500,354 to 1,744,831, and parcels rated strong rise from 6 to 4,351. The default 0.95 ratio puts housing stalls on exempt parcels too, so at the defaults, with retail off, the exemption changes only 1,022 B-1 and B-2 parcels, which must include retail: it drops that retail's stalls. There it lowers stalls from 1,630,499 to 1,624,009; units go from 1,701,067 to 1,701,051 and strong parcels from 1,529 to 1,552.
 
 How stalls are counted, placed and priced is in [Parking and loading](../simulator-logic.md#parking-and-loading).
 

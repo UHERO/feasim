@@ -2547,8 +2547,12 @@ function podiumLayout(i: {
   parking_ratio: number;
   // stalls required per sqft of ground-floor retail (Table 21-6.1); 0 for none
   retail_stalls_per_sqft?: number;
-  // Table 21-6.2 rate when housing and retail share stalls and loading
+  // Table 21-6.2 rate when housing and retail share stalls and loading. It
+  // reduces required stalls only
   joint_use?: number;
+  // parking_ratio is the legal minimum, so its stalls take that rate too; a
+  // ratio the user sets is built as given
+  legal_ratio?: boolean;
   // § 21-6.110: reserve ground for the required loading spaces
   loading?: boolean;
   // § 21-6.40: reserve ground for the required bicycle parking
@@ -2583,11 +2587,12 @@ function podiumLayout(i: {
     (housing_above && retail_sqft <= 0);
   const retail_stalls = retail_sqft * (i.retail_stalls_per_sqft ?? 0);
   const parking = i.parking_ratio > 0 || retail_stalls > 0;
-  // housing and retail share the stalls (Table 21-6.2)
+  // housing and retail share the required stalls (Table 21-6.2)
   const joint =
     i.parking_ratio > 0 && retail_stalls > 0 ? (i.joint_use ?? 1) : 1;
+  const housing_joint = i.legal_ratio ? joint : 1;
   const stallsFor = (units: number) =>
-    roundHalfUp(joint * (i.parking_ratio * units + retail_stalls));
+    roundHalfUp(housing_joint * i.parking_ratio * units + joint * retail_stalls);
   // most units whose stalls fit `capacity`; stallsFor rises with units
   const unitsFor = (capacity: number) => {
     if (stallsFor(0) > capacity) return 0;

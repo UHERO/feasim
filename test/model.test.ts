@@ -737,6 +737,27 @@ describe("TOD pathway", () => {
     for (const tier of TIERS) expect(todNotApplicableReason(TOD.ipdtCore, tier)).toBeNull();
   });
 
+  it("has no housing on industrial lots outside every TOD district", () => {
+    for (const zone_class of ["I-1", "I-2", "I-3", "IMX-1"]) {
+      const lot: Parcel = { ...TOD.outside, zone_class };
+      for (const tier of TIERS) {
+        expect(todNotApplicableReason(lot, tier), `${zone_class} ${tier}`).toMatch(/not permitted in .* \(Table 21-5\.1\)/);
+        expect(pathwayEnvelope("tod", lot, { tier }), `${zone_class} ${tier}`).toMatchObject({ status: "not_applicable", max_units: 0 });
+        expect(calcParcel("tod", lot, {}, { tier }).max_units, `${zone_class} ${tier}`).toBe(0);
+        // levers can't bring it back
+        expect(calcParcel("tod", lot, { max_far: 9, height_limit: 300 }, { tier }).max_units, `${zone_class} ${tier}`).toBe(0);
+      }
+      // no recorded height still comes first
+      expect(pathwayEnvelope("tod", { ...lot, height: 0 }).status, zone_class).toBe("not_modeled");
+    }
+    // other zones outside the districts keep their base zoning
+    for (const tier of TIERS) {
+      expect(todNotApplicableReason(TOD.outside, tier), tier).toBeNull();
+      expect(pathwayEnvelope("tod", TOD.outside, { tier }).status, tier).toBe("ineligible");
+      expect(calcParcel("tod", TOD.outside, {}, { tier }).max_units, tier).toBeGreaterThan(0);
+    }
+  });
+
   it("needs the state urban district for PD-T and IPD-T approval, not for special district permits", () => {
     // § 21-9.100-5(b)(4) is IPD-T's; DPP's instructions add it for PD-T
     // approval; § 21-9.100-8 and Table 21-9.8 have none
@@ -1280,10 +1301,29 @@ describe("Article 6 parking minimums", () => {
     const base = { plates: flat(10, 10000), far_cap: 1e9, retail_cap: 10000, retail_share: 0.2, unit_size: 500, ...article6Parking(5000) };
     const housing = podiumEnvelope({ ...base, retail_cap: 0, parking_ratio: 0.5 });
     expect(housing.stalls).toBe(roundHalfUp(0.5 * housing.units));
-    const mixed = podiumEnvelope({ ...base, parking_ratio: 0.5 });
+    const mixed = podiumEnvelope({ ...base, parking_ratio: 0.5, legal_ratio: true });
     expect(mixed.stalls).toBe(roundHalfUp(0.9 * (0.5 * mixed.units + mixed.retail_sqft / 500)));
+    // a ratio the user sets isn't a required one: only the retail's stalls are reduced
+    const set = podiumEnvelope({ ...base, parking_ratio: 0.5 });
+    expect(set.stalls).toBe(roundHalfUp(0.5 * set.units + (0.9 * set.retail_sqft) / 500));
     // retail stalls are required even when the housing ratio is 0
     expect(podiumEnvelope({ ...base, parking_ratio: 0 }).stalls).toBe(roundHalfUp(2000 / 500));
+  });
+
+  it("builds a set ratio as given, so the exemption never adds stalls per unit", () => {
+    for (const program of ["bill6", "standard", "h201"] as const)
+      for (const zone_class of ["B-1", "B-2", "BMX-3", "AMX-2"])
+        for (const include_retail of [false, true]) {
+          const lot: Parcel = { lot_sqft: 25000, zone_class, height: 60 };
+          const run = (parking_exempt: boolean) => calcParcel(program, { ...lot, parking_exempt }, { include_retail, business_housing: "above" });
+          const ratio = DEFAULT_INPUTS[program].parking_ratio!;
+          const exempt = run(true);
+          const not = run(false);
+          const name = `${program} ${zone_class} ${include_retail}`;
+          expect(exempt.parking_stalls, name).toBe(roundHalfUp(ratio * exempt.max_units));
+          expect(not.parking_stalls, name).toBe(roundHalfUp(ratio * not.max_units + (0.9 * not.net_commercial_sqft) / 0.8 / 500));
+          expect(exempt.parking_stalls / exempt.max_units, name).toBeLessThanOrEqual(not.parking_stalls / not.max_units + 0.01);
+        }
   });
 
   it("requires no stalls on a parcel exempt under § 21-6.20(a)", () => {
@@ -1877,16 +1917,16 @@ describe("B-1 and B-2 nonresidential space (§ 21-5.50-1(c))", () => {
     expect(r.units).toBe(0);
   });
 
-  it("required retail earns rent and, off exempt lots, shares stalls at the Table 21-6.2 rate, with the toggle off or on", () => {
+  it("required retail earns rent and, off exempt lots, needs stalls at the Table 21-6.2 rate, with the toggle off or on", () => {
     const lot: Parcel = { zone_class: "B-2", lot_sqft: 20000, height: 60 };
     for (const program of FAR_PROGRAMS) {
       const r = calcParcel(program, lot, { business_housing: "min_floor_area" });
       expect(r.retail_egi, program).toBeGreaterThan(0);
       const ratio = DEFAULT_INPUTS[program].parking_ratio!;
-      expect(r.parking_stalls, program).toBe(roundHalfUp(0.9 * (ratio * r.max_units + retail(r) / 500)));
+      expect(r.parking_stalls, program).toBe(roundHalfUp(ratio * r.max_units + (0.9 * retail(r)) / 500));
       const on = calcParcel(program, lot, { business_housing: "min_floor_area", include_retail: true });
-      expect(on.parking_stalls, program).toBe(roundHalfUp(0.9 * (ratio * on.max_units + retail(on) / 500)));
-      // the legal minimum takes the same rate
+      expect(on.parking_stalls, program).toBe(roundHalfUp(ratio * on.max_units + (0.9 * retail(on)) / 500));
+      // with the lever unset the housing's stalls are required too, so they take it
       const legal = calcSingle({ ...parcelInputs(program, lot, { business_housing: "min_floor_area" }), parking_ratio: undefined });
       expect(legal.parking_stalls, program).toBe(roundHalfUp(0.9 * (legalParkingRatio("studio50_1br50") * legal.max_units + retail(legal) / 500)));
       // an exempt lot's retail needs no stalls, so there is nothing to share
