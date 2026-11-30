@@ -20,7 +20,7 @@ npm run build        # build dist
 | A rate, fee, cost or other constant | `src/calculations/calc-shared.ts` |
 | A step of one pathway's calculations | That pathway's `src/calculations/calc-*.ts` |
 | How a real parcel's height or FAR is set | `src/parcels.ts` (`pathwayEnvelope`) |
-| A default assumption | `src/parcels.ts` (`DEFAULT_INPUTS`) |
+| A default assumption | `src/defaults.ts`: `FEASIM_DEFAULTS` if every pathway shares it, otherwise the pathway's own (`BILL7_DEFAULTS`, ...). The calculators and the dashboard read it from there |
 | The feasibility verdict | `src/feasibility.ts` |
 
 Remember the historical ids: `bill6` is the Standard (post Ord. 26-7) pathway and `standard` is the pre-Ord. 26-7 pathway.

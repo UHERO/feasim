@@ -11,23 +11,25 @@
 
 import { calcFarBill6, lotCoverageBill6, ParcelOutput, SliderInputs } from "./calc-shared";
 import { runFarPathwaySingle } from "./calc-far-pathway";
+import { BILL6_DEFAULTS } from "../defaults";
 
 // =========================================================
 // DEFAULTS
 // =========================================================
 
-export const BILL6_DEFAULT_EQUITY = 0.3;
+export const BILL6_DEFAULT_EQUITY = BILL6_DEFAULTS.equity;
 export const BILL6_DEFAULT_HEIGHT_LIMIT = 30;
-export const BILL6_DEFAULT_FLOOR_HEIGHT = 10;
-export const BILL6_DEFAULT_LAND_COST = 130;
-export const BILL6_DEFAULT_PERMANENT_RATE = 0.0675;
+export const BILL6_DEFAULT_FLOOR_HEIGHT = BILL6_DEFAULTS.floor_height;
+export const BILL6_DEFAULT_LAND_COST = BILL6_DEFAULTS.land_cost;
+export const BILL6_DEFAULT_PERMANENT_RATE = BILL6_DEFAULTS.permanent_rate;
 // every pathway but Bill 7 holds 8 years (DEFAULT_INPUTS)
-export const BILL6_DEFAULT_HOLD_YEARS = 8;
+export const BILL6_DEFAULT_HOLD_YEARS = BILL6_DEFAULTS.hold_years;
 
 export function calcbill6Single(sliders: SliderInputs): ParcelOutput {
   return runFarPathwaySingle(sliders, {
     calcFar: (zone_class) => calcFarBill6(zone_class),
     calcCoverage: (zone_class) => lotCoverageBill6(zone_class),
+    inputs: BILL6_DEFAULTS,
     defaults: {
       equity: BILL6_DEFAULT_EQUITY,
       height_limit: BILL6_DEFAULT_HEIGHT_LIMIT,

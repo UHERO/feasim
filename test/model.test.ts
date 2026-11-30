@@ -81,6 +81,16 @@ import {
   MAX_GROUND_LOBBY_SQFT,
   minNonresidentialSqft,
   nonresidentialRequired,
+  BILL6_DEFAULTS,
+  BILL7_DEFAULTS,
+  defaultsFor,
+  EXAMPLE_LOTS,
+  FEASIM_DEFAULTS,
+  H201_DEFAULTS,
+  PATHWAY_DEFAULTS,
+  STANDARD_DEFAULTS,
+  statutoryGrant,
+  TOD_DEFAULTS,
 } from "../src";
 import * as feasim from "../src";
 import {
@@ -528,6 +538,59 @@ describe("pathwayEnvelope", () => {
     const envelope = pathwayEnvelope("tod", { ...unknownHeight, tod_regime: "ipdt" });
     expect(envelope.status).toBe("not_modeled");
     expect(envelope.height_limit).toBe(0);
+  });
+});
+
+describe("default assumptions (src/defaults.ts)", () => {
+  it("are the pathway defaults the parcel functions use", () => {
+    expect(DEFAULT_INPUTS).toBe(PATHWAY_DEFAULTS);
+    for (const program of PROGRAMS) {
+      expect(defaultsFor(program).program).toBe(program);
+      expect(EXAMPLE_LOTS[program].lot_sqft).toBeGreaterThan(0);
+    }
+    expect(defaultsFor("nonsense")).toBe(BILL6_DEFAULTS);
+  });
+
+  it("start from FEASIM_DEFAULTS, which every pathway shares", () => {
+    for (const program of PROGRAMS)
+      for (const key of Object.keys(FEASIM_DEFAULTS) as (keyof typeof FEASIM_DEFAULTS)[])
+        expect(key in PATHWAY_DEFAULTS[program], `${program} ${key}`).toBe(true);
+    // a pathway's own values
+    expect(BILL7_DEFAULTS.market_ami).toBe("ami_100");
+    expect(H201_DEFAULTS.affordability).toBe(0.51);
+    expect(TOD_DEFAULTS.parking_ratio).toBe(0.9);
+    expect(STANDARD_DEFAULTS.parking_ratio).toBe(FEASIM_DEFAULTS.parking_ratio);
+  });
+
+  it("list every input an app sets, derived ones as undefined", () => {
+    for (const program of PROGRAMS) {
+      expect("open_space_bonus_mode" in PATHWAY_DEFAULTS[program], program).toBe(true);
+      expect("business_housing" in PATHWAY_DEFAULTS[program], program).toBe(true);
+      expect("cap_rate" in PATHWAY_DEFAULTS[program], program).toBe(true);
+    }
+    expect("grant_amount" in BILL7_DEFAULTS).toBe(true);
+    expect(BILL7_DEFAULTS.grant_amount).toBeUndefined();
+    expect(statutoryGrant("post_construct")).toBe(GRANT.post_construct);
+    expect(statutoryGrant("pre_construct")).toBe(GRANT.pre_construct);
+    // an unset grant amount still follows the grant type
+    const lot = { ...BILL7_DEFAULTS, ...EXAMPLE_LOTS.bill7 };
+    expect(calcSingle({ ...lot, grant_type: "pre_construct" })).toEqual(
+      calcSingle({ ...lot, grant_type: "pre_construct", grant_amount: GRANT.pre_construct })
+    );
+  });
+
+  it("are the fallbacks each pathway's calculator uses", () => {
+    // a caller who sets only the lot gets the same result as one who passes
+    // every default: the calculators read the same values. Two inputs are
+    // derived when unset, by design: parking (the Article 6 minimum) and
+    // lease-up (from the absorption rate)
+    for (const program of PROGRAMS)
+      for (const include_retail of [false, true]) {
+        const d = PATHWAY_DEFAULTS[program];
+        const lot = { ...EXAMPLE_LOTS[program], include_retail };
+        const derived = { parking_ratio: d.parking_ratio, leaseup_months: d.leaseup_months };
+        expect(calcSingle({ program, ...lot, ...derived }), program).toEqual(calcSingle({ ...d, ...lot }));
+      }
   });
 });
 

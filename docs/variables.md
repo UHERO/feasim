@@ -39,7 +39,7 @@ The end of the page keeps the [assumption history](#assumption-history): assumpt
 
 ## Levers
 
-Levers are user inputs. The default for each pathway is set in `DEFAULT_INPUTS` (`src/parcels.ts`) and listed on each pathway page under Default assumptions.
+Levers are user inputs. The defaults are set once, in `src/defaults.ts`: `FEASIM_DEFAULTS` for what every pathway shares and each pathway's own object for what differs (`PATHWAY_DEFAULTS`, also exported as `DEFAULT_INPUTS`). They are listed on each pathway page under Default assumptions.
 
 | Name | Kind | Value | What it is | Source | Review | File |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -348,7 +348,7 @@ Levers are user inputs. The default for each pathway is set in `DEFAULT_INPUTS` 
 
 | Name | Kind | Value | What it is | Source | Review | File |
 | --- | --- | --- | --- | --- | --- | --- |
-| `opex_ratio` | Constant | 0.2 fallback; defaults 0.3 (Bill 7 and 201H: 0.19) | Opex as a share of EGI, excluding property tax (modeled separately). The code fallback is 0.2; `DEFAULT_INPUTS` sets 0.3, and 0.19 for Bill 7 and 201H (GET exemption assumed). |  |  | calc-shared.ts |
+| `opex_ratio` | Constant | 0.2 fallback; defaults 0.3 (Bill 7 and 201H: 0.19) | Opex as a share of EGI, excluding property tax (modeled separately). The defaults set 0.3, and 0.19 for Bill 7 and 201H (GET exemption assumed); the calculators fall back to the same values. |  |  | calc-shared.ts |
 
 ## Bill 7
 
@@ -369,7 +369,7 @@ Levers are user inputs. The default for each pathway is set in `DEFAULT_INPUTS` 
 
 ## Pathway fallback constants
 
-Each pathway file keeps fallbacks for when a lever is not set. `DEFAULT_INPUTS` sets every lever, so these apply only when an app calls a pathway's calc function directly with missing inputs.
+Each pathway file exports these names for when a lever is not set. Except for the heights and zones (the lot a calculator assumes when given none), they are now read from the pathway's defaults in `src/defaults.ts`, so they can't drift from them.
 
 | Name | Kind | Value | What it is | Source | Review | File |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -378,20 +378,20 @@ Each pathway file keeps fallbacks for when a lever is not set. `DEFAULT_INPUTS` 
 | `STD_DEFAULT_FLOOR_HEIGHT` | Constant | 10 |  |  |  | calc-standard.ts |
 | `STD_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-standard.ts |
 | `STD_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-standard.ts |
-| `STD_DEFAULT_HOLD_YEARS` | Constant | 10 | DEFAULT_INPUTS sets 8. |  |  | calc-standard.ts |
+| `STD_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-standard.ts |
 | `BILL6_DEFAULT_EQUITY` | Constant | 0.3 |  |  |  | calc-bill6.ts |
 | `BILL6_DEFAULT_HEIGHT_LIMIT` | Constant | 30 | Height when a parcel has none, ft. |  |  | calc-bill6.ts |
 | `BILL6_DEFAULT_FLOOR_HEIGHT` | Constant | 10 |  |  |  | calc-bill6.ts |
 | `BILL6_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-bill6.ts |
 | `BILL6_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-bill6.ts |
-| `BILL6_DEFAULT_HOLD_YEARS` | Constant | 10 | DEFAULT_INPUTS sets 8. |  |  | calc-bill6.ts |
+| `BILL6_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-bill6.ts |
 | `TOD_DEFAULT_HEIGHT_LIMIT` | Constant | 60 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_FLOOR_HEIGHT` | Constant | 10 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_ZONE_CLASS` | Constant | AMX-1 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_EQUITY` | Constant | 0.3 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_HOLD_YEARS` | Constant | 10 | DEFAULT_INPUTS sets 8. |  |  | calc-tod.ts |
+| `TOD_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_RETAIL_RENT` | Constant | 5 |  |  |  | calc-tod.ts |
 | `TOD_DEFAULT_AFFORDABLE_AMI` / `TOD_DEFAULT_MARKET_AMI` | Constant | ami_80 / ami_120 |  |  |  | calc-tod.ts |
 | `H201_DEFAULT_HEIGHT_LIMIT` | Constant | 30 |  |  |  | calc-h201.ts |
@@ -401,7 +401,7 @@ Each pathway file keeps fallbacks for when a lever is not set. `DEFAULT_INPUTS` 
 | `H201_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-h201.ts |
 | `H201_DEFAULT_PERMITTING_MO` | Constant | 18 |  |  |  | calc-h201.ts |
 | `H201_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_HOLD_YEARS` | Constant | 10 | DEFAULT_INPUTS sets 8. |  |  | calc-h201.ts |
+| `H201_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-h201.ts |
 | `H201_DEFAULT_RETAIL_RENT` | Constant | 5 |  |  |  | calc-h201.ts |
 | `H201_DEFAULT_AFFORDABLE_AMI` / `H201_DEFAULT_MARKET_AMI` | Constant | ami_80 / ami_120 |  |  |  | calc-h201.ts |
 

@@ -31,6 +31,7 @@ import {
   TOD_ELIGIBLE_DISTRICTS,
   TOD_MIN_LOT_SQFT,
 } from "./calculations/calc-shared";
+import { PATHWAY_DEFAULTS } from "./defaults";
 
 /** Bill 7's height cap, ft, and statutory FAR. */
 export const BILL7_MAX_HEIGHT = 60;
@@ -384,87 +385,9 @@ export function todOpenSpaceCostSqft(
   return ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) / openSpaceRatio(parcel.zone_class);
 }
 
-/** Each pathway's default assumptions, all but the parcel's envelope. With no
- *  `cap_rate` the model uses its flat 5.1%. */
-export const DEFAULT_INPUTS: Record<ProgramId, SliderInputs> = (() => {
-  const standard: SliderInputs = {
-    program: "standard",
-    unit_type: "studio50_1br50",
-    affordable_ami: "ami_80",
-    market_ami: "ami_120",
-    include_retail: false,
-    retail_rent: 5,
-    retail_share: 0.1,
-    hard_cost_per_sqft: 450,
-    land_cost: 130,
-    opex_ratio: 0.3,
-    waivable_fee_basis: "market_units",
-    park: "in_lieu",
-    setback: 10,
-    // set on exempt parcels too; left unset, the model applies the Article 6 minimum
-    parking_ratio: 0.95,
-    permitting_months: 18,
-    const_months: 12,
-    leaseup_months: 9,
-    equity: 0.3,
-    permanent_rate: 0.0675,
-    hold_years: 8,
-    amort_years: 30,
-    min_dscr: 1.2,
-    target_return: 0.115,
-    // 100% rental; for-sale is deferred to Chapter 29
-    rental_split: 1,
-    sale_split: 0,
-  };
-  return {
-    standard,
-    bill6: { ...standard, program: "bill6" },
-    // stalled (hawaii appleseed 2025): discretionary rentals average 0.90
-    tod: { ...standard, program: "tod", floor_height: 10, parking_ratio: 0.9 },
-    h201: {
-      ...standard,
-      program: "h201",
-      affordable_ami: "ami_80",
-      market_ami: "ami_120",
-      affordability: 0.51,
-      // GET-exempt, so opex matches Bill 7
-      opex_ratio: 0.19,
-      // stalled (hawaii appleseed 2025): discretionary rentals average 0.90
-      parking_ratio: 0.9,
-    },
-    bill7: {
-      program: "bill7",
-      unit_type: "studio50_1br50",
-      affordable_ami: "ami_80",
-      market_ami: "ami_100",
-      include_retail: false,
-      retail_rent: 3,
-      retail_share: 0.1,
-      building_area_per_unit: 800,
-      // no grant_amount: the model takes it from grant_type (GRANT), so a
-      // pre-construction run gets $50,000 rather than the post-construction $12,000
-      grant_type: "post_construct",
-      hard_cost_per_sqft: 450,
-      land_cost: 130,
-      opex_ratio: 0.19,
-      // fees and park dedication waived (ROH 43-10.8)
-      waivable_fee_basis: "none",
-      park: "exempt",
-      setback: 10,
-      // stalled: bill 7 rentals average 0.27; 0.35 also from developer interviews
-      parking_ratio: 0.35,
-      permitting_months: 18,
-      const_months: 12,
-      leaseup_months: 9,
-      equity: 0.3,
-      permanent_rate: 0.07,
-      hold_years: 10,
-      amort_years: 30,
-      min_dscr: 1.15,
-      target_return: 0.115,
-    },
-  };
-})();
+/** Each pathway's default assumptions, all but the parcel's envelope (see
+ *  src/defaults.ts, where they are set). */
+export const DEFAULT_INPUTS: Record<ProgramId, SliderInputs> = PATHWAY_DEFAULTS;
 
 /**
  * Model inputs for a parcel: pathway defaults, then `levers` (undefined = not
