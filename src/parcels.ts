@@ -20,6 +20,9 @@ import {
   openSpaceRatio,
   zoneHeightCap,
   NONRESIDENTIAL_REQUIRED_ZONES,
+  TOD_PRECINCTS,
+  TOD_REGIMES,
+  TOD_TIERS,
   INDUSTRIAL_ZONES,
   BILL7_FAR,
   BILL7_MAX_HEIGHT,
@@ -31,13 +34,13 @@ import {
   TOD_MIN_LOT_SQFT,
 } from "./calculations/calc-shared";
 import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
+import { assertValid, validateParcelRun } from "./validation";
 
 // Bill 7's height cap and statutory FAR, defined in calc-shared.ts
 export { BILL7_FAR, BILL7_MAX_HEIGHT };
 
-// a parcel's TOD permit route, and its distance band from the station
-export const TOD_REGIMES = ["pdt", "ipdt"] as const;
-export const TOD_PRECINCTS = ["core", "tiz"] as const;
+// TOD lists, defined in calc-shared.ts with the model's other choice lists
+export { TOD_PRECINCTS, TOD_REGIMES, TOD_TIERS };
 
 /** A real parcel's physical envelope. */
 export interface Parcel {
@@ -95,7 +98,6 @@ export interface Envelope {
 
 /** Permit tiers, least to most. Minor and major permits are PD-T only (IPD-T
  *  treats them as base); "with_benefits" is PD-T or IPD-T approval. */
-export const TOD_TIERS = ["base", "minor_sd", "major_sd", "with_benefits"] as const;
 export type TodTier = (typeof TOD_TIERS)[number];
 
 export interface TodEnvelopeOpts {
@@ -434,13 +436,16 @@ export function parcelInputs(
   return inputs;
 }
 
-/** `calcSingle(parcelInputs(...))`, with the parcel's TMK on the output. */
+/** `calcSingle(parcelInputs(...))`, with the parcel's TMK on the output.
+ *  Throws InvalidInputError when the program, parcel, levers or opts fail
+ *  validateParcelRun. */
 export function calcParcel(
   program: ProgramId,
   parcel: Parcel,
   levers: Partial<SliderInputs> = {},
   opts: TodEnvelopeOpts = {}
 ): ParcelOutput {
+  assertValid(validateParcelRun(program, parcel, levers, opts));
   const output = calcSingle(parcelInputs(program, parcel, levers, opts));
   return parcel.tmk === undefined ? output : { ...output, tmk: parcel.tmk };
 }

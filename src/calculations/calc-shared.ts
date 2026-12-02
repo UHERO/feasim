@@ -1722,6 +1722,12 @@ export const GRANT_TYPES = ["none", "pre_construct", "post_construct"] as const;
 export const GRANT_UNITS = ["all", "affordable"] as const;
 export const PARK_OPTIONS = ["exempt", "in_lieu"] as const;
 
+// TOD: a parcel's permit route, its distance band from the station, and the
+// permit tiers calcParcel runs
+export const TOD_REGIMES = ["pdt", "ipdt"] as const;
+export const TOD_PRECINCTS = ["core", "tiz"] as const;
+export const TOD_TIERS = ["base", "minor_sd", "major_sd", "with_benefits"] as const;
+
 export interface SliderInputs {
   program: ProgramId;
   lot_sqft?: number;

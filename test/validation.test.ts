@@ -8,6 +8,10 @@ import { describe, expect, it } from "vitest";
 import {
   AMI_LEVELS,
   calcFAR,
+  calcParcel,
+  calcSingle,
+  InvalidInputError,
+  validateParcelRun,
   calcFarBill6,
   calcFarTod,
   EXAMPLE_LOTS,
@@ -116,6 +120,8 @@ const INVALID: [string, Record<string, unknown>, string, RegExp][] = [
   ["an unknown grant type (the model pays nothing)", { ...PATHWAY_DEFAULTS.bill7, grant_type: "pre" }, "grant_type", /not allowed/],
   ["201H below 50% + 1 affordable (the model can throw)", { ...PATHWAY_DEFAULTS.h201, affordability: 0.4 }, "affordability", /50% \+ 1/],
   ["an unknown program (the model runs bill6)", { ...lot, program: "bill8" }, "program", /not allowed/],
+  ["a built-in property name as a field", { ...lot, constructor: 5 }, "constructor", /not a model input/],
+  ["__proto__ as a field (as JSON.parse makes it)", JSON.parse('{"program":"bill6","__proto__":{"x":1}}'), "__proto__", /not a model input/],
 ];
 
 describe("validation catches what the model would silently absorb", () => {
@@ -204,5 +210,36 @@ describe("field specs are tied to the input types", () => {
       b: { type: "string", description: "" },
     };
     expect([missing, wrongKind, notRequired]).toHaveLength(3);
+  });
+});
+
+describe("calcSingle and calcParcel validate their inputs", () => {
+  const parcel: Parcel = { lot_sqft: 20000, zone_class: "BMX-3", height: 150 };
+
+  it("calcSingle throws InvalidInputError listing every problem", () => {
+    const run = () => calcSingle({ ...lot, zone_class: "a-2", permanent_rate: 0 } as never);
+    expect(run).toThrow(InvalidInputError);
+    try {
+      run();
+    } catch (e) {
+      expect((e as InvalidInputError).errors.map((x) => x.field).sort()).toEqual(["permanent_rate", "zone_class"]);
+      expect((e as Error).message).toMatch(/^Invalid model inputs: /);
+      expect((e as Error).message).toContain('zone_class "a-2" is not allowed; did you mean "A-2"?');
+      expect((e as Error).message).toContain("permanent_rate must be above 0");
+    }
+  });
+
+  it("calcParcel checks the program, parcel, levers and options, each field prefixed", () => {
+    expect(
+      validateParcelRun("bill8", { ...parcel, zone_class: "bmx-3" }, { land_cost: -1 }, { tier: "top" }).errors.map((e) => e.field)
+    ).toEqual(["program", "parcel.zone_class", "levers.land_cost", "opts.tier"]);
+    expect(() => calcParcel("h201", parcel, { affordability: 0.4 })).toThrow(/levers\.affordability 201H needs at least 0\.51/);
+    expect(() => calcParcel("bill6", { ...parcel, height: -1 })).toThrow(/parcel\.height must be at least 0/);
+  });
+
+  it("valid inputs run as before, including limits pushed to 0 or below", () => {
+    expect(calcParcel("bill6", parcel).max_units).toBeGreaterThan(0);
+    expect(calcParcel("bill6", parcel, { height_limit: -20 }).max_units).toBe(0);
+    expect(calcSingle({ ...lot, max_far: -1 }).max_units).toBe(0);
   });
 });

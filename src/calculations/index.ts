@@ -10,6 +10,7 @@
 //   calc-bill6.ts     — Bill 6 calculator (ROH Chapter 25, ordinance)
 //   calculations.ts   — this file: re-exports + dispatch
 
+import { assertValid, validateInputs } from "../validation";
 import { calcbill6Single } from "./calc-bill6";
 import { calcBill7Single } from "./calc-bill7";
 import { calcH201Single } from "./calc-h201";
@@ -99,7 +100,14 @@ export {
 // keep the one with the higher residual land value. Where neither pencils,
 // keep the bigger building, the one a developer would push to make work.
 // open_space_bonus_mode "on" or "off" takes that choice away from the model.
+/** The model: one set of inputs in, one result out. Throws InvalidInputError
+ *  when the inputs fail validateInputs. */
 export function calcSingle(sliders: SliderInputs): ParcelOutput {
+  assertValid(validateInputs(sliders));
+  return runSingle(sliders);
+}
+
+function runSingle(sliders: SliderInputs): ParcelOutput {
   const bonus = sliders.open_space_bonus ?? 0;
   // TOD without a max_far takes calcFarTod's default, which already counts
   // the bonus, so there is no FAR to compare against

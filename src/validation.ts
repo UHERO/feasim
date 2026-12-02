@@ -21,11 +21,15 @@ import {
   PROGRAM_IDS,
   TOD_ELIGIBLE_DISTRICTS,
   TOD_PLAN_STANDARDS,
+  TOD_PRECINCTS,
+  TOD_REGIMES,
+  TOD_TIERS,
   UNIT_MIX,
   ZONE_GROUPS,
   type SliderInputs,
 } from "./calculations/calc-shared";
-import { TOD_PRECINCTS, TOD_REGIMES, type Parcel } from "./parcels";
+// types only: calcSingle and calcParcel import this module
+import type { Parcel, TodEnvelopeOpts } from "./parcels";
 
 // =========================================================================
 // Allowed values
@@ -119,8 +123,9 @@ export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
     enum: ZONE_CLASSES,
     description: 'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
   },
-  height_limit: { ...NON_NEGATIVE, description: "Height limit, ft. Overrides the pathway's envelope." },
-  max_far: { ...NON_NEGATIVE, description: "Floor area ratio. Overrides the pathway's envelope." },
+  // 0 or below builds nothing; the Citywide View's levers can take a parcel there
+  height_limit: { type: "number", description: "Height limit, ft. Overrides the pathway's envelope; 0 or below builds nothing." },
+  max_far: { type: "number", description: "Floor area ratio. Overrides the pathway's envelope; 0 or below builds nothing." },
   floor_height: { ...POSITIVE, description: "Floor-to-floor height, ft." },
   setback: { ...NON_NEGATIVE, description: "Front, side and rear yards, ft." },
   coverage: {
@@ -236,6 +241,14 @@ export const PARCEL_FIELDS: FieldSpecs<Parcel> = {
   parking_exempt: { type: "boolean", description: "No off-street parking required (§ 21-6.20(a))." },
 };
 
+/** Every TOD option `calcParcel` takes (TodEnvelopeOpts). */
+export const TOD_OPTION_FIELDS: FieldSpecs<TodEnvelopeOpts> = {
+  tier: { type: "string", enum: TOD_TIERS, description: "The TOD permit tier to run." },
+  density_bonus: { ...NON_NEGATIVE, description: "IPD-T: § 21-3.120-2(b) bonus, in FAR." },
+  map_bonus_height: { ...NON_NEGATIVE, description: "PD-T: the TOD zoning map's parenthetical height, ft." },
+  generous_height: { type: "boolean", description: "PD-T approval without a parenthetical: the major permit height." },
+};
+
 // =========================================================================
 // Validation
 // =========================================================================
@@ -317,7 +330,8 @@ function validateAgainst(
   if (!isPlainObject(value)) return [{ field: "", message: "must be an object" }];
   const errors: ValidationIssue[] = [];
   for (const [field, v] of Object.entries(value)) {
-    const spec = specs[field];
+    // own fields only: "constructor" or "__proto__" is not an input
+    const spec = Object.hasOwn(specs, field) ? specs[field] : undefined;
     if (!spec) {
       const hint = closeMatch(field, Object.keys(specs), { typos: true });
       errors.push({
@@ -377,6 +391,46 @@ export function validateLevers(levers: unknown, program?: string): ValidationRes
 /** Check a parcel, as `calcParcel` takes it. */
 export function validateParcel(parcel: unknown): ValidationResult {
   return result(validateAgainst(PARCEL_FIELDS as AnySpecs, parcel));
+}
+
+/** Check everything `calcParcel` takes. Fields are prefixed with the argument
+ *  they belong to: "parcel.zone_class", "levers.land_cost", "opts.tier". */
+export function validateParcelRun(
+  program: unknown,
+  parcel: unknown,
+  levers: unknown = {},
+  opts: unknown = {}
+): ValidationResult {
+  const prefixed = (arg: string, issues: ValidationIssue[]) =>
+    issues.map((e) => ({ ...e, field: e.field ? `${arg}.${e.field}` : arg }));
+  const errors: ValidationIssue[] = [];
+  const message = checkField(INPUT_FIELDS.program, program);
+  if (message) errors.push({ field: "program", message });
+  errors.push(...prefixed("parcel", validateParcel(parcel).errors));
+  errors.push(
+    ...prefixed("levers", validateLevers(levers, message ? undefined : (program as string)).errors)
+  );
+  errors.push(...prefixed("opts", validateAgainst(TOD_OPTION_FIELDS as AnySpecs, opts, { partial: true })));
+  return result(errors);
+}
+
+/** Thrown by calcSingle and calcParcel when their inputs fail validation;
+ *  `errors` lists every problem. */
+export class InvalidInputError extends Error {
+  readonly errors: ValidationIssue[];
+  constructor(errors: ValidationIssue[]) {
+    super(
+      "Invalid model inputs: " +
+        errors.map((e) => (e.field ? `${e.field} ${e.message}` : e.message)).join("; ")
+    );
+    this.name = "InvalidInputError";
+    this.errors = errors;
+  }
+}
+
+/** throw InvalidInputError unless the result is ok */
+export function assertValid(r: ValidationResult): void {
+  if (!r.ok) throw new InvalidInputError(r.errors);
 }
 
 // =========================================================================

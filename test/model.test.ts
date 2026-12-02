@@ -1484,7 +1484,9 @@ describe("height step-backs", () => {
   it("costs units on a tall height-limited lot, and none in Bill 7", () => {
     const site: SliderInputs = { program: "standard", zone_class: "BMX-3", lot_sqft: 10000, height_limit: 150, max_far: 12, parking_ratio: 0 };
     const stepped = calcSingle(site).max_units;
-    const flatOut = calcSingle({ ...site, stepback_trigger_ft: Infinity }).max_units;
+    // no step-back: a trigger at the height limit, which the building never
+    // exceeds (validation rejects Infinity, which JSON can't carry)
+    const flatOut = calcSingle({ ...site, stepback_trigger_ft: site.height_limit }).max_units;
     expect(stepped).toBeLessThan(flatOut);
     // the sliders' own step-back overrides the zone's
     expect(stepBackOf({ ...site, stepback_trigger_ft: 75 } as SliderInputs, zoneStepBack("BMX-3"))?.trigger_ft).toBe(75);

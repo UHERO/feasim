@@ -29,6 +29,23 @@ Remember the historical ids: `bill6` is the Standard (post Ord. 26-7) pathway an
 
 UHERO's Housing Policy Simulator runs on this package, so a model change is made here and reaches the simulator when a new version is published.
 
+## Snapshot reports
+
+Every `npm test` also writes `reports/snapshot-report.html`: each stored snapshot against the values the code produces now. When a snapshot doesn't match, the page lists every field that changed, with the stored value, the new one, the change and the percentage, and a table of changes by field across all snapshots. The page opens in your browser when the run ends (not in CI or watch mode; set `REPORT_OPEN=0` to stop it). Look at what a change moved before running `npx vitest run -u` to accept it.
+
+To see what a branch changes against another, after the snapshots are updated:
+
+```sh
+npm run report:changes                 # against origin/main
+npm run report:changes -- v0.5.0       # against any git ref
+```
+
+This writes `reports/snapshot-changes.html` and opens it. CI runs it on every pull request against the base branch, puts a summary on the run's page, and uploads both reports as the `snapshot-reports` artifact. `reports/` is not committed.
+
+## Security checks
+
+CodeQL, dependency review, Dependabot and `npm audit` run in CI; see [SECURITY.md](../SECURITY.md) for what each covers and how to report a vulnerability.
+
 ## Keeping the Project View and Citywide View in agreement
 
 Both views run the same calculations; the Citywide View only supplies each parcel's envelope. In this package `calcSingle` is the Project View and `calcParcel` is the Citywide View. After a change, the same inputs must give the same result in both: check a few cases by putting a parcel's envelope (height, FAR and, for TOD, the tier) into `calcSingle` and comparing the outputs with `calcParcel`. TOD keeps a stricter check: the Project View builds its TOD envelope with the Citywide View's own `todEnvelope`.
