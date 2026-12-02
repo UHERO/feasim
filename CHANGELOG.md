@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/UHERO/feasim/compare/v0.5.0...v0.6.0) (2026-12-02)
+
+
+### Features
+
+* business district rules, centralized defaults, unused code checks  ([787ca04](https://github.com/UHERO/feasim/commit/787ca041b03f9486ca3fd984b6da91cec02da1f5))
+
 ## [0.5.0](https://github.com/UHERO/feasim/compare/v0.4.0...v0.5.0) (2026-11-16)
 
 
