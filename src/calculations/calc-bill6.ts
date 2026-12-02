@@ -30,13 +30,6 @@ export function calcbill6Single(sliders: SliderInputs): ParcelOutput {
     calcFar: (zone_class) => calcFarBill6(zone_class),
     calcCoverage: (zone_class) => lotCoverageBill6(zone_class),
     inputs: BILL6_DEFAULTS,
-    defaults: {
-      equity: BILL6_DEFAULT_EQUITY,
-      height_limit: BILL6_DEFAULT_HEIGHT_LIMIT,
-      floor_height: BILL6_DEFAULT_FLOOR_HEIGHT,
-      land_cost: BILL6_DEFAULT_LAND_COST,
-      permanent_rate: BILL6_DEFAULT_PERMANENT_RATE,
-      hold_years: BILL6_DEFAULT_HOLD_YEARS,
-    },
+    defaults: { height_limit: BILL6_DEFAULT_HEIGHT_LIMIT },
   });
 }

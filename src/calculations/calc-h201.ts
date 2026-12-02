@@ -22,16 +22,11 @@ import {
   calcPredevEquity,
   calcPropertyTax,
   calcSoftCosts,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   excavationDepthByZone,
-  FEES,
   FINANCING,
   floorPlates,
-  HOLD,
   INCOME,
   legalParkingRatio,
   lotAfterOpenSpace,
@@ -40,11 +35,9 @@ import {
   mixRentByAmi,
   mixUnitSize,
   ParcelOutput,
-  PARKING,
   podiumEnvelope,
   retailProgram,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   runDevFlipStrategy,
@@ -86,8 +79,6 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   const height_limit = sliders.height_limit ?? H201_DEFAULT_HEIGHT_LIMIT;
   const zone_class = sliders.zone_class ?? H201_DEFAULT_ZONE_CLASS;
   const unit_type = sliders.unit_type ?? H201_DEFAULTS.unit_type;
-  const rental_split = 1;
-  const sale_split = 0;
   const leaseup_override = sliders.leaseup_months;
   const affordability = sliders.affordability ?? H201_DEFAULTS.affordability;
   const equity = sliders.equity ?? H201_DEFAULTS.equity;
@@ -368,10 +359,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   );
   const {
     equity_amount,
-    loan_principal,
-    loan_fee,
     predev,
-    constInt,
     leaseup,
     total_financing_cost,
   } = sizing.dscr_binds

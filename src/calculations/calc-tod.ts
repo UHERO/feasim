@@ -26,9 +26,6 @@ import {
   calcPropertyTax,
   calcSoftCosts,
   calcFarTod,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   excavationDepthByZone,
@@ -44,20 +41,16 @@ import {
   mixFixtureUnits,
   mixRentByAmi,
   mixUnitSize,
-  PARKING,
   PARKING_MINIMUM,
   podiumEnvelope,
   retailProgram,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
-  DEFAULT_PERMITTING_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   runDevFlipStrategy,
   runHoldStrategy,
   sizeConstructionLoan,
   stepBackOf,
-  todHeightLimit,
   todUseZone,
   specialDistrictTotal,
   VACANCY,
@@ -98,8 +91,6 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   const floor_height = sliders.floor_height ?? TOD_DEFAULTS.floor_height;
   const zone_class = sliders.zone_class ?? TOD_DEFAULT_ZONE_CLASS;
   const unit_type = sliders.unit_type ?? TOD_DEFAULTS.unit_type;
-  const rental_split = 1;
-  const sale_split = 0;
   const leaseup_override = sliders.leaseup_months;
   const equity = sliders.equity ?? TOD_DEFAULTS.equity;
   const land_cost = sliders.land_cost ?? TOD_DEFAULTS.land_cost;
@@ -387,10 +378,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   );
   const {
     equity_amount,
-    loan_principal,
-    loan_fee,
     predev,
-    constInt,
     leaseup,
     total_financing_cost,
   } = sizing.dscr_binds

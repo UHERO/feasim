@@ -14,16 +14,11 @@ import {
   calcPredevEquity,
   calcPropertyTax,
   calcSoftCosts,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   excavationDepthByZone,
-  FEES,
   FINANCING,
   floorPlates,
-  HOLD,
   INCOME,
   legalParkingRatio,
   lotAfterOpenSpace,
@@ -32,11 +27,9 @@ import {
   mixRentByAmi,
   mixUnitSize,
   ParcelOutput,
-  DEFAULT_PERMITTING_MONTHS,
   podiumEnvelope,
   retailProgram,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   runDevFlipStrategy,
@@ -51,15 +44,10 @@ import {
 } from "./calc-shared";
 import type { FEASIM_DEFAULTS } from "../defaults";
 
-// defaults that differ in value between pathways that use this shared
-// pipeline (today, only in name — bill6 and standard share every value)
+// the pathway's starting height when no parcel or lever sets one; every
+// other default comes from `inputs`
 export interface FarPathwayDefaults {
-  equity: number;
   height_limit: number;
-  floor_height: number;
-  land_cost: number;
-  permanent_rate: number;
-  hold_years: number;
 }
 
 // the one real rule difference between pathways on this pipeline
@@ -278,7 +266,8 @@ function farPathwayRental(
 // always 0 (see farPathwayHard), so gross_sales never moves off the zero
 // `sale` constant each entry point sets directly. Kept as-is, unmodified,
 // since reconciling that is a product decision, not part of this refactor.
-function farPathwaySale(
+// Exported (not re-exported from the package) so noUnusedLocals allows it.
+export function farPathwaySale(
   afd_sale_units: number,
   mkt_sale_units: number,
   const_months: number,

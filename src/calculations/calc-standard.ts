@@ -35,13 +35,6 @@ export function calcStandardSingle(sliders: SliderInputs): ParcelOutput {
     calcFar: calcFAR,
     calcCoverage: lotCoverage,
     inputs: STANDARD_DEFAULTS,
-    defaults: {
-      equity: STD_DEFAULT_EQUITY,
-      height_limit: STD_DEFAULT_HEIGHT_LIMIT,
-      floor_height: STD_DEFAULT_FLOOR_HEIGHT,
-      land_cost: STD_DEFAULT_LAND_COST,
-      permanent_rate: STD_DEFAULT_PERMANENT_RATE,
-      hold_years: STD_DEFAULT_HOLD_YEARS,
-    },
+    defaults: { height_limit: STD_DEFAULT_HEIGHT_LIMIT },
   });
 }
