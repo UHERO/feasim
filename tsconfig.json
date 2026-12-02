@@ -1,5 +1,5 @@
 {
-  // Matches analytics's compiler settings, so the model compiles the same way. 
+  // Matches analytics's compiler settings, so the model compiles the same way.
   // Emitting is left to tsup; this config is for type checking only.
   "compilerOptions": {
     "target": "es2022",
@@ -7,6 +7,8 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "isolatedModules": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
