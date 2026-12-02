@@ -10,38 +10,9 @@
 //   calc-bill6.ts     — Bill 6 calculator (ROH Chapter 25, ordinance)
 //   calculations.ts   — this file: re-exports + dispatch
 
-import {
-  BILL6_DEFAULT_EQUITY,
-  BILL6_DEFAULT_FLOOR_HEIGHT,
-  BILL6_DEFAULT_HEIGHT_LIMIT,
-  BILL6_DEFAULT_HOLD_YEARS,
-  BILL6_DEFAULT_LAND_COST,
-  BILL6_DEFAULT_PERMANENT_RATE,
-  calcbill6Single,
-} from "./calc-bill6";
-import {
-  calcBill7Single,
-  DEFAULT_AFFORDABLE_AMI,
-  DEFAULT_GRANT_TYPE,
-  DEFAULT_HEIGHT_LIMIT,
-  DEFAULT_HOLD_YEARS,
-  DEFAULT_INCLUDE_RETAIL,
-  DEFAULT_LAND_COST,
-  DEFAULT_MARKET_AMI,
-  DEFAULT_PERMANENT_RATE,
-  DEFAULT_RETAIL_RENT,
-} from "./calc-bill7";
-import {
-  calcH201Single,
-  H201_DEFAULT_AFFORDABILITY,
-  H201_DEFAULT_EQUITY,
-  H201_DEFAULT_HEIGHT_LIMIT,
-  H201_DEFAULT_HOLD_YEARS,
-  H201_DEFAULT_LAND_COST,
-  H201_DEFAULT_PERMANENT_RATE,
-  H201_DEFAULT_PERMITTING_MO,
-  H201_DEFAULT_SALE_SPLIT,
-} from "./calc-h201";
+import { calcbill6Single } from "./calc-bill6";
+import { calcBill7Single } from "./calc-bill7";
+import { calcH201Single } from "./calc-h201";
 import {
   commercialFracByZone,
   getAffordablePrice as getAffordablePriceShared,
@@ -54,24 +25,8 @@ import {
   type ProgramId,
   type SliderInputs,
 } from "./calc-shared";
-import {
-  calcStandardSingle,
-  STD_DEFAULT_EQUITY,
-  STD_DEFAULT_FLOOR_HEIGHT,
-  STD_DEFAULT_HEIGHT_LIMIT,
-  STD_DEFAULT_HOLD_YEARS,
-  STD_DEFAULT_LAND_COST,
-  STD_DEFAULT_PERMANENT_RATE,
-} from "./calc-standard";
-import {
-  calcTodSingle,
-  TOD_DEFAULT_EQUITY,
-  TOD_DEFAULT_HEIGHT_LIMIT,
-  TOD_DEFAULT_HOLD_YEARS,
-  TOD_DEFAULT_LAND_COST,
-  TOD_DEFAULT_PERMANENT_RATE,
-  TOD_DEFAULT_ZONE_CLASS,
-} from "./calc-tod";
+import { calcStandardSingle } from "./calc-standard";
+import { calcTodSingle } from "./calc-tod";
 
 // =========================================================
 // RE-EXPORTS
@@ -89,8 +44,10 @@ export { getAffordablePriceShared as getAffordablePrice };
 export { commercialFracByZone, permitsGroundFloorRetail };
 export { calcFarBill6, calcFAR } from "./calc-shared";
 
-// Bill 7 defaults
+// Legacy per-pathway constants, all deprecated: each is one field of the
+// pathway's defaults in src/defaults.ts, kept so existing imports work
 export {
+  // Bill 7
   DEFAULT_AFFORDABLE_AMI,
   DEFAULT_GRANT_TYPE,
   DEFAULT_HEIGHT_LIMIT,
@@ -100,30 +57,21 @@ export {
   DEFAULT_MARKET_AMI,
   DEFAULT_PERMANENT_RATE,
   DEFAULT_RETAIL_RENT,
-};
-
-// Standard defaults
-export {
+  // Standard (before Ord. 26-7)
   STD_DEFAULT_EQUITY,
   STD_DEFAULT_FLOOR_HEIGHT,
   STD_DEFAULT_HEIGHT_LIMIT,
   STD_DEFAULT_HOLD_YEARS,
   STD_DEFAULT_LAND_COST,
   STD_DEFAULT_PERMANENT_RATE,
-};
-
-// TOD defaults
-export {
+  // TOD
   TOD_DEFAULT_EQUITY,
   TOD_DEFAULT_HEIGHT_LIMIT,
   TOD_DEFAULT_HOLD_YEARS,
   TOD_DEFAULT_LAND_COST,
   TOD_DEFAULT_PERMANENT_RATE,
   TOD_DEFAULT_ZONE_CLASS,
-};
-
-// 201H defaults
-export {
+  // 201H
   H201_DEFAULT_AFFORDABILITY,
   H201_DEFAULT_EQUITY,
   H201_DEFAULT_HEIGHT_LIMIT,
@@ -132,17 +80,14 @@ export {
   H201_DEFAULT_PERMANENT_RATE,
   H201_DEFAULT_PERMITTING_MO,
   H201_DEFAULT_SALE_SPLIT,
-};
-
-// Bill 6 defaults
-export {
+  // Standard (current zoning)
   BILL6_DEFAULT_EQUITY,
   BILL6_DEFAULT_HEIGHT_LIMIT,
   BILL6_DEFAULT_FLOOR_HEIGHT,
   BILL6_DEFAULT_LAND_COST,
   BILL6_DEFAULT_PERMANENT_RATE,
   BILL6_DEFAULT_HOLD_YEARS,
-};
+} from "../defaults";
 
 // =========================================================
 // DISPATCH

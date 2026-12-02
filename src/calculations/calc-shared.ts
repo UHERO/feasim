@@ -258,8 +258,6 @@ export const EXPENSES = {
   property_insurance_unit: 1000,
   liability_insurance_unit: 150,
   monitor_unit: 60,
-  // opex as % of EGI, excludes property tax (modeled separately in hold loop)
-  opex_ratio: 0.2,
 };
 
 // timing assumptions

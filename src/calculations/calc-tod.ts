@@ -60,22 +60,7 @@ import {
   type SliderInputs,
   openSpaceRatio,
 } from "./calc-shared";
-import { TOD_DEFAULTS } from "../defaults";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-export const TOD_DEFAULT_HEIGHT_LIMIT = 60;
-export const TOD_DEFAULT_FLOOR_HEIGHT = TOD_DEFAULTS.floor_height;
-export const TOD_DEFAULT_ZONE_CLASS = "AMX-1";
-export const TOD_DEFAULT_EQUITY = TOD_DEFAULTS.equity;
-export const TOD_DEFAULT_LAND_COST = TOD_DEFAULTS.land_cost;
-export const TOD_DEFAULT_PERMANENT_RATE = TOD_DEFAULTS.permanent_rate;
-// every pathway but Bill 7 holds 8 years (DEFAULT_INPUTS)
-export const TOD_DEFAULT_HOLD_YEARS = TOD_DEFAULTS.hold_years;
-export const TOD_DEFAULT_RETAIL_RENT = TOD_DEFAULTS.retail_rent;
-export const TOD_DEFAULT_AFFORDABLE_AMI = TOD_DEFAULTS.affordable_ami;
-export const TOD_DEFAULT_MARKET_AMI = TOD_DEFAULTS.market_ami;
+import { TOD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 // 15-year improvement-tax exemption, same hold/flip engine as calc-bill6.ts/
 // calc-standard.ts/calc-h201.ts (see runHoldStrategy's `taxRule` option)
@@ -86,10 +71,10 @@ const TOD_HOLD_TAX_RULE: HoldTaxRule = (year, land_value, assessed_value, tax_ra
 // MAIN ENTRY: calcTodSingle
 // =========================================================
 export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? TOD_DEFAULT_HEIGHT_LIMIT;
+  const lot_sqft = sliders.lot_sqft ?? FALLBACK_LOTS.tod.lot_sqft;
+  const height_limit = sliders.height_limit ?? FALLBACK_LOTS.tod.height_limit;
   const floor_height = sliders.floor_height ?? TOD_DEFAULTS.floor_height;
-  const zone_class = sliders.zone_class ?? TOD_DEFAULT_ZONE_CLASS;
+  const zone_class = sliders.zone_class ?? FALLBACK_LOTS.tod.zone_class;
   const unit_type = sliders.unit_type ?? TOD_DEFAULTS.unit_type;
   const leaseup_override = sliders.leaseup_months;
   const equity = sliders.equity ?? TOD_DEFAULTS.equity;
@@ -181,7 +166,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +

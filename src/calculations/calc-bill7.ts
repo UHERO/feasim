@@ -52,28 +52,15 @@ import {
   holdEgi,
   sellingCosts,
 } from "./calc-shared";
-import { BILL7_DEFAULTS } from "../defaults";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-export const DEFAULT_RETAIL_RENT = BILL7_DEFAULTS.retail_rent;
-export const DEFAULT_HEIGHT_LIMIT = 30;
-export const DEFAULT_PERMANENT_RATE = BILL7_DEFAULTS.permanent_rate;
-export const DEFAULT_HOLD_YEARS = BILL7_DEFAULTS.hold_years;
-export const DEFAULT_LAND_COST = BILL7_DEFAULTS.land_cost;
-export const DEFAULT_GRANT_TYPE = BILL7_DEFAULTS.grant_type;
-export const DEFAULT_INCLUDE_RETAIL = BILL7_DEFAULTS.include_retail;
-export const DEFAULT_AFFORDABLE_AMI = BILL7_DEFAULTS.affordable_ami;
-export const DEFAULT_MARKET_AMI = BILL7_DEFAULTS.market_ami;
+import { BILL7_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 // =========================================================
 // MAIN ENTRY: calcBill7Single
 // =========================================================
 
 export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? DEFAULT_HEIGHT_LIMIT;
+  const lot_sqft = sliders.lot_sqft ?? FALLBACK_LOTS.bill7.lot_sqft;
+  const height_limit = sliders.height_limit ?? FALLBACK_LOTS.bill7.height_limit;
   const unit_type = sliders.unit_type ?? BILL7_DEFAULTS.unit_type;
   const equity = sliders.equity ?? BILL7_DEFAULTS.equity;
   const land_cost = sliders.land_cost ?? BILL7_DEFAULTS.land_cost;
@@ -110,7 +97,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const retail_share = sliders.retail_share ?? BILL7_DEFAULTS.retail_share;
   const setback = sliders.setback ?? BILL7_DEFAULTS.setback;
   const building_area_per_unit = sliders.building_area_per_unit ?? BILL7_DEFAULTS.building_area_per_unit;
-  const max_far = sliders.max_far ?? 4.0;
+  const max_far = sliders.max_far ?? FALLBACK_LOTS.bill7.max_far;
   const waivable_fee_basis = sliders.waivable_fee_basis ?? BILL7_DEFAULTS.waivable_fee_basis;
   // bill 7 waives park dedication (roh 43-10.8), so exempt costs nothing.
   // in_lieu charges market units, as in every pathway
@@ -166,7 +153,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +

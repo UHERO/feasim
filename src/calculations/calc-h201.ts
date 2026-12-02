@@ -49,24 +49,7 @@ import {
   zeroOutput,
   zoneStepBack,
 } from "./calc-shared";
-import { H201_DEFAULTS } from "../defaults";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-export const H201_DEFAULT_HEIGHT_LIMIT = 30;
-export const H201_DEFAULT_ZONE_CLASS = "A-2";
-export const H201_DEFAULT_SALE_SPLIT = 0.4;
-export const H201_DEFAULT_AFFORDABILITY = H201_DEFAULTS.affordability;
-export const H201_DEFAULT_EQUITY = H201_DEFAULTS.equity;
-export const H201_DEFAULT_LAND_COST = H201_DEFAULTS.land_cost;
-export const H201_DEFAULT_PERMITTING_MO = H201_DEFAULTS.permitting_months;
-export const H201_DEFAULT_PERMANENT_RATE = H201_DEFAULTS.permanent_rate;
-// every pathway but Bill 7 holds 8 years (DEFAULT_INPUTS)
-export const H201_DEFAULT_HOLD_YEARS = H201_DEFAULTS.hold_years;
-export const H201_DEFAULT_RETAIL_RENT = H201_DEFAULTS.retail_rent;
-export const H201_DEFAULT_AFFORDABLE_AMI = H201_DEFAULTS.affordable_ami;
-export const H201_DEFAULT_MARKET_AMI = H201_DEFAULTS.market_ami;
+import { H201_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 // 201H regulatory floors
 const H201_MIN_AFD_FRAC = 0.5;
@@ -75,9 +58,9 @@ const H201_MIN_AFD_FRAC = 0.5;
 // MAIN ENTRY: calcH201Single
 // =========================================================
 export function calcH201Single(sliders: SliderInputs): ParcelOutput {
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? H201_DEFAULT_HEIGHT_LIMIT;
-  const zone_class = sliders.zone_class ?? H201_DEFAULT_ZONE_CLASS;
+  const lot_sqft = sliders.lot_sqft ?? FALLBACK_LOTS.h201.lot_sqft;
+  const height_limit = sliders.height_limit ?? FALLBACK_LOTS.h201.height_limit;
+  const zone_class = sliders.zone_class ?? FALLBACK_LOTS.h201.zone_class;
   const unit_type = sliders.unit_type ?? H201_DEFAULTS.unit_type;
   const leaseup_override = sliders.leaseup_months;
   const affordability = sliders.affordability ?? H201_DEFAULTS.affordability;
@@ -154,7 +137,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +

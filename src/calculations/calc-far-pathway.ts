@@ -44,19 +44,14 @@ import {
 } from "./calc-shared";
 import type { FEASIM_DEFAULTS } from "../defaults";
 
-// the pathway's starting height when no parcel or lever sets one; every
-// other default comes from `inputs`
-export interface FarPathwayDefaults {
-  height_limit: number;
-}
-
 // the one real rule difference between pathways on this pipeline
 export interface FarPathwayRules {
   calcFar: (zone_class: string, lot_sqft: number) => number;
   calcCoverage: (zone_class: string, lot_sqft: number) => number;
-  defaults: FarPathwayDefaults;
-  // the pathway's default assumptions (src/defaults.ts)
+  // the pathway's default assumptions and the lot it falls back to when a
+  // direct call sets none (src/defaults.ts)
   inputs: typeof FEASIM_DEFAULTS;
+  lot: { lot_sqft: number; height_limit: number; zone_class: string };
 }
 
 // =========================================================
@@ -119,7 +114,7 @@ function farPathwayHard(
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +
@@ -370,11 +365,10 @@ export function runFarPathwaySingle(
   sliders: SliderInputs,
   rules: FarPathwayRules
 ): ParcelOutput {
-  const { defaults } = rules;
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? defaults.height_limit;
+  const lot_sqft = sliders.lot_sqft ?? rules.lot.lot_sqft;
+  const height_limit = sliders.height_limit ?? rules.lot.height_limit;
   const unit_type = sliders.unit_type ?? rules.inputs.unit_type;
-  const zone_class = sliders.zone_class ?? "AMX-1";
+  const zone_class = sliders.zone_class ?? rules.lot.zone_class;
   const max_far = sliders.max_far;
   const leaseup_override = sliders.leaseup_months;
   const equity = sliders.equity ?? rules.inputs.equity;

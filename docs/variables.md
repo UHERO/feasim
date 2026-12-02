@@ -348,7 +348,7 @@ Levers are user inputs. The defaults are set once, in `src/defaults.ts`: `FEASIM
 
 | Name | Kind | Value | What it is | Source | Review | File |
 | --- | --- | --- | --- | --- | --- | --- |
-| `opex_ratio` | Constant | 0.2 fallback; defaults 0.3 (Bill 7 and 201H: 0.19) | Opex as a share of EGI, excluding property tax (modeled separately). The defaults set 0.3, and 0.19 for Bill 7 and 201H (GET exemption assumed); the calculators fall back to the same values. |  |  | calc-shared.ts |
+| `opex_ratio` | Lever | 0.3 (Bill 7 and 201H: 0.19) | Opex as a share of EGI, excluding property tax (modeled separately). 0.19 for Bill 7 and 201H, which assume the GET exemption; the calculators fall back to the same values. |  |  | defaults.ts |
 
 ## Bill 7
 
@@ -358,52 +358,19 @@ Levers are user inputs. The defaults are set once, in `src/defaults.ts`: `FEASIM
 | `building_area_per_unit` | Lever | 800 | Bill 7 unit cap: max_units_by_law = floor(lot sq ft x FAR / 800). | ROH 32 | Yearly | parcels.ts |
 | `max_units_by_law` | Inline constant |  | Bill 7 legal unit cap from FAR and building_area_per_unit. Only the floor area these units need is built. | ROH 32 |  | calc-bill7.ts |
 | Bill 7 tax exemption AMI | Inline constant | 80 | 15-year improvement exemption applies only when affordable_ami <= 80%. | ROH 32 | Yearly | calc-bill7.ts |
-| `DEFAULT_RETAIL_RENT` | Constant | 3 | Bill 7 retail rent fallback, $/sq ft/month. |  |  | calc-bill7.ts |
-| `DEFAULT_HEIGHT_LIMIT` | Constant | 30 | Bill 7 height when a parcel has none, ft. |  |  | calc-bill7.ts |
-| `DEFAULT_PERMANENT_RATE` | Constant | 0.07 | Bill 7 fallback. |  |  | calc-bill7.ts |
-| `DEFAULT_HOLD_YEARS` | Constant | 10 | Bill 7 fallback hold, years. |  |  | calc-bill7.ts |
-| `DEFAULT_LAND_COST` | Constant | 130 | Bill 7 fallback land cost, $/sq ft. |  |  | calc-bill7.ts |
-| `DEFAULT_GRANT_TYPE` | Constant | post_construct | Bill 7 fallback grant type. |  |  | calc-bill7.ts |
-| `DEFAULT_INCLUDE_RETAIL` | Constant | False |  |  |  | calc-bill7.ts |
-| `DEFAULT_AFFORDABLE_AMI` / `DEFAULT_MARKET_AMI` | Constant | ami_80 / ami_100 | Bill 7 fallbacks. |  |  | calc-bill7.ts |
 
-## Pathway fallback constants
+## Pathway fallback lots
 
-Each pathway file exports these names for when a lever is not set. Except for the heights and zones (the lot a calculator assumes when given none), they are now read from the pathway's defaults in `src/defaults.ts`, so they can't drift from them.
+Every default is set once, in `src/defaults.ts`. The pathway defaults (`FEASIM_DEFAULTS`, then `BILL6_DEFAULTS`, `STANDARD_DEFAULTS`, `TOD_DEFAULTS`, `H201_DEFAULTS` and `BILL7_DEFAULTS`) hold every assumption; `FALLBACK_LOTS` holds the lot a calculator assumes when `calcSingle` is called without one. `calcParcel` always takes the lot from the parcel, so these matter only to direct calls, and to a parcel with no recorded height (`pathwayEnvelope`). They are not `EXAMPLE_LOTS`, the lot the Project View opens on.
 
-| Name | Kind | Value | What it is | Source | Review | File |
-| --- | --- | --- | --- | --- | --- | --- |
-| `STD_DEFAULT_EQUITY` | Constant | 0.3 |  |  |  | calc-standard.ts |
-| `STD_DEFAULT_HEIGHT_LIMIT` | Constant | 30 | Height when a parcel has none, ft. |  |  | calc-standard.ts |
-| `STD_DEFAULT_FLOOR_HEIGHT` | Constant | 10 |  |  |  | calc-standard.ts |
-| `STD_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-standard.ts |
-| `STD_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-standard.ts |
-| `STD_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-standard.ts |
-| `BILL6_DEFAULT_EQUITY` | Constant | 0.3 |  |  |  | calc-bill6.ts |
-| `BILL6_DEFAULT_HEIGHT_LIMIT` | Constant | 30 | Height when a parcel has none, ft. |  |  | calc-bill6.ts |
-| `BILL6_DEFAULT_FLOOR_HEIGHT` | Constant | 10 |  |  |  | calc-bill6.ts |
-| `BILL6_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-bill6.ts |
-| `BILL6_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-bill6.ts |
-| `BILL6_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-bill6.ts |
-| `TOD_DEFAULT_HEIGHT_LIMIT` | Constant | 60 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_FLOOR_HEIGHT` | Constant | 10 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_ZONE_CLASS` | Constant | AMX-1 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_EQUITY` | Constant | 0.3 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_RETAIL_RENT` | Constant | 5 |  |  |  | calc-tod.ts |
-| `TOD_DEFAULT_AFFORDABLE_AMI` / `TOD_DEFAULT_MARKET_AMI` | Constant | ami_80 / ami_120 |  |  |  | calc-tod.ts |
-| `H201_DEFAULT_HEIGHT_LIMIT` | Constant | 30 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_ZONE_CLASS` | Constant | A-2 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_AFFORDABILITY` | Constant | 0.51 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_EQUITY` | Constant | 0.3 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_LAND_COST` | Constant | 130 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_PERMITTING_MO` | Constant | 18 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_PERMANENT_RATE` | Constant | 0.0675 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_HOLD_YEARS` | Constant | 8 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_RETAIL_RENT` | Constant | 5 |  |  |  | calc-h201.ts |
-| `H201_DEFAULT_AFFORDABLE_AMI` / `H201_DEFAULT_MARKET_AMI` | Constant | ami_80 / ami_120 |  |  |  | calc-h201.ts |
+| Pathway | `lot_sqft` | `height_limit` (ft) | `zone_class` | Other |
+| --- | --- | --- | --- | --- |
+| `bill6`, `standard` | 5,000 | 30 | AMX-1 |  |
+| `h201` | 5,000 | 30 | A-2 |  |
+| `tod` | 5,000 | 60 | AMX-1 |  |
+| `bill7` | 5,000 | 30 | none: follows the height (`low_rise` at 30 ft or less, else `mid_rise`) | `max_far` 4.0, the statutory FAR |
+
+***Legacy constants:*** the per-pathway names the package used to export (`BILL6_DEFAULT_EQUITY`, `STD_DEFAULT_HEIGHT_LIMIT`, `TOD_DEFAULT_ZONE_CLASS`, `H201_DEFAULT_AFFORDABILITY`, Bill 7's unprefixed `DEFAULT_HOLD_YEARS` and the rest) are still exported, but each is now a deprecated alias of one field of the objects above, defined in `src/defaults.ts`. Read the objects instead. `H201_DEFAULT_SALE_SPLIT` (0.4) is not used by the model: 201H is 100% rental.
 
 ## Feasibility
 

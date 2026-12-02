@@ -16,25 +16,13 @@
 
 import { calcFAR, lotCoverage, ParcelOutput, SliderInputs } from "./calc-shared";
 import { runFarPathwaySingle } from "./calc-far-pathway";
-import { STANDARD_DEFAULTS } from "../defaults";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-
-export const STD_DEFAULT_EQUITY = STANDARD_DEFAULTS.equity;
-export const STD_DEFAULT_HEIGHT_LIMIT = 30;
-export const STD_DEFAULT_FLOOR_HEIGHT = STANDARD_DEFAULTS.floor_height;
-export const STD_DEFAULT_LAND_COST = STANDARD_DEFAULTS.land_cost;
-export const STD_DEFAULT_PERMANENT_RATE = STANDARD_DEFAULTS.permanent_rate;
-// every pathway but Bill 7 holds 8 years (DEFAULT_INPUTS)
-export const STD_DEFAULT_HOLD_YEARS = STANDARD_DEFAULTS.hold_years;
+import { STANDARD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 export function calcStandardSingle(sliders: SliderInputs): ParcelOutput {
   return runFarPathwaySingle(sliders, {
     calcFar: calcFAR,
     calcCoverage: lotCoverage,
     inputs: STANDARD_DEFAULTS,
-    defaults: { height_limit: STD_DEFAULT_HEIGHT_LIMIT },
+    lot: FALLBACK_LOTS.standard,
   });
 }

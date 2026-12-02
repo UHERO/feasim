@@ -168,3 +168,101 @@ export const EXAMPLE_LOTS: Record<
   bill7: { lot_sqft: 10000, height_limit: 30, zone_class: "A-1" },
   tod: { lot_sqft: 20000, height_limit: 30, zone_class: "AMX-1" },
 };
+
+/** The lot each pathway's calculator falls back to when `calcSingle` is called
+ *  without one. `calcParcel` always sets these from the parcel, so they matter
+ *  only to direct calls; they are not EXAMPLE_LOTS (the Project View's opening
+ *  lot), and changing them changes those calls' results. Bill 7 has no zone of
+ *  its own (it follows the height: low_rise at 30 ft or less, else mid_rise)
+ *  and builds to its statutory 4.0 FAR. */
+export const FALLBACK_LOTS = {
+  bill6: { lot_sqft: 5000, height_limit: 30, zone_class: "AMX-1" },
+  standard: { lot_sqft: 5000, height_limit: 30, zone_class: "AMX-1" },
+  h201: { lot_sqft: 5000, height_limit: 30, zone_class: "A-2" },
+  tod: { lot_sqft: 5000, height_limit: 60, zone_class: "AMX-1" },
+  bill7: { lot_sqft: 5000, height_limit: 30, max_far: 4.0 },
+} as const satisfies Record<
+  ProgramId,
+  Pick<SliderInputs, "lot_sqft" | "height_limit" | "zone_class" | "max_far">
+>;
+
+// =========================================================================
+// Legacy named constants. Each is one field of the objects above, kept so
+// code that imports them keeps working; new code reads the objects instead.
+// =========================================================================
+
+/** @deprecated use `BILL6_DEFAULTS.equity` */
+export const BILL6_DEFAULT_EQUITY = BILL6_DEFAULTS.equity;
+/** @deprecated use `FALLBACK_LOTS.bill6.height_limit` */
+export const BILL6_DEFAULT_HEIGHT_LIMIT = FALLBACK_LOTS.bill6.height_limit;
+/** @deprecated use `BILL6_DEFAULTS.floor_height` */
+export const BILL6_DEFAULT_FLOOR_HEIGHT = BILL6_DEFAULTS.floor_height;
+/** @deprecated use `BILL6_DEFAULTS.land_cost` */
+export const BILL6_DEFAULT_LAND_COST = BILL6_DEFAULTS.land_cost;
+/** @deprecated use `BILL6_DEFAULTS.permanent_rate` */
+export const BILL6_DEFAULT_PERMANENT_RATE = BILL6_DEFAULTS.permanent_rate;
+/** @deprecated use `BILL6_DEFAULTS.hold_years` */
+export const BILL6_DEFAULT_HOLD_YEARS = BILL6_DEFAULTS.hold_years;
+
+/** @deprecated use `STANDARD_DEFAULTS.equity` */
+export const STD_DEFAULT_EQUITY = STANDARD_DEFAULTS.equity;
+/** @deprecated use `FALLBACK_LOTS.standard.height_limit` */
+export const STD_DEFAULT_HEIGHT_LIMIT = FALLBACK_LOTS.standard.height_limit;
+/** @deprecated use `STANDARD_DEFAULTS.floor_height` */
+export const STD_DEFAULT_FLOOR_HEIGHT = STANDARD_DEFAULTS.floor_height;
+/** @deprecated use `STANDARD_DEFAULTS.land_cost` */
+export const STD_DEFAULT_LAND_COST = STANDARD_DEFAULTS.land_cost;
+/** @deprecated use `STANDARD_DEFAULTS.permanent_rate` */
+export const STD_DEFAULT_PERMANENT_RATE = STANDARD_DEFAULTS.permanent_rate;
+/** @deprecated use `STANDARD_DEFAULTS.hold_years` */
+export const STD_DEFAULT_HOLD_YEARS = STANDARD_DEFAULTS.hold_years;
+
+/** @deprecated use `FALLBACK_LOTS.tod.height_limit` */
+export const TOD_DEFAULT_HEIGHT_LIMIT = FALLBACK_LOTS.tod.height_limit;
+/** @deprecated use `FALLBACK_LOTS.tod.zone_class` */
+export const TOD_DEFAULT_ZONE_CLASS = FALLBACK_LOTS.tod.zone_class;
+/** @deprecated use `TOD_DEFAULTS.equity` */
+export const TOD_DEFAULT_EQUITY = TOD_DEFAULTS.equity;
+/** @deprecated use `TOD_DEFAULTS.land_cost` */
+export const TOD_DEFAULT_LAND_COST = TOD_DEFAULTS.land_cost;
+/** @deprecated use `TOD_DEFAULTS.permanent_rate` */
+export const TOD_DEFAULT_PERMANENT_RATE = TOD_DEFAULTS.permanent_rate;
+/** @deprecated use `TOD_DEFAULTS.hold_years` */
+export const TOD_DEFAULT_HOLD_YEARS = TOD_DEFAULTS.hold_years;
+
+/** @deprecated use `FALLBACK_LOTS.h201.height_limit` */
+export const H201_DEFAULT_HEIGHT_LIMIT = FALLBACK_LOTS.h201.height_limit;
+/** @deprecated not used by the model: 201H is 100% rental (`H201_DEFAULTS.sale_split` is 0) */
+export const H201_DEFAULT_SALE_SPLIT = 0.4;
+/** @deprecated use `H201_DEFAULTS.affordability` */
+export const H201_DEFAULT_AFFORDABILITY = H201_DEFAULTS.affordability;
+/** @deprecated use `H201_DEFAULTS.equity` */
+export const H201_DEFAULT_EQUITY = H201_DEFAULTS.equity;
+/** @deprecated use `H201_DEFAULTS.land_cost` */
+export const H201_DEFAULT_LAND_COST = H201_DEFAULTS.land_cost;
+/** @deprecated use `H201_DEFAULTS.permitting_months` */
+export const H201_DEFAULT_PERMITTING_MO = H201_DEFAULTS.permitting_months;
+/** @deprecated use `H201_DEFAULTS.permanent_rate` */
+export const H201_DEFAULT_PERMANENT_RATE = H201_DEFAULTS.permanent_rate;
+/** @deprecated use `H201_DEFAULTS.hold_years` */
+export const H201_DEFAULT_HOLD_YEARS = H201_DEFAULTS.hold_years;
+
+// Bill 7's carry no prefix
+/** @deprecated use `BILL7_DEFAULTS.retail_rent` */
+export const DEFAULT_RETAIL_RENT = BILL7_DEFAULTS.retail_rent;
+/** @deprecated use `FALLBACK_LOTS.bill7.height_limit` */
+export const DEFAULT_HEIGHT_LIMIT = FALLBACK_LOTS.bill7.height_limit;
+/** @deprecated use `BILL7_DEFAULTS.permanent_rate` */
+export const DEFAULT_PERMANENT_RATE = BILL7_DEFAULTS.permanent_rate;
+/** @deprecated use `BILL7_DEFAULTS.hold_years` */
+export const DEFAULT_HOLD_YEARS = BILL7_DEFAULTS.hold_years;
+/** @deprecated use `BILL7_DEFAULTS.land_cost` */
+export const DEFAULT_LAND_COST = BILL7_DEFAULTS.land_cost;
+/** @deprecated use `BILL7_DEFAULTS.grant_type` */
+export const DEFAULT_GRANT_TYPE = BILL7_DEFAULTS.grant_type;
+/** @deprecated use `BILL7_DEFAULTS.include_retail` */
+export const DEFAULT_INCLUDE_RETAIL = BILL7_DEFAULTS.include_retail;
+/** @deprecated use `BILL7_DEFAULTS.affordable_ami` */
+export const DEFAULT_AFFORDABLE_AMI = BILL7_DEFAULTS.affordable_ami;
+/** @deprecated use `BILL7_DEFAULTS.market_ami` */
+export const DEFAULT_MARKET_AMI = BILL7_DEFAULTS.market_ami;

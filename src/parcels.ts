@@ -2,10 +2,6 @@
 // assumptions, turned into model inputs.
 
 import {
-  BILL6_DEFAULT_HEIGHT_LIMIT,
-  DEFAULT_HEIGHT_LIMIT as BILL7_DEFAULT_HEIGHT_LIMIT,
-  H201_DEFAULT_HEIGHT_LIMIT,
-  STD_DEFAULT_HEIGHT_LIMIT,
   calcSingle,
   type ParcelOutput,
   type ProgramId,
@@ -31,7 +27,7 @@ import {
   TOD_ELIGIBLE_DISTRICTS,
   TOD_MIN_LOT_SQFT,
 } from "./calculations/calc-shared";
-import { PATHWAY_DEFAULTS } from "./defaults";
+import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
 
 /** Bill 7's height cap, ft, and statutory FAR. */
 export const BILL7_MAX_HEIGHT = 60;
@@ -321,12 +317,8 @@ function todTierEnvelope(
 }
 
 // height used when a parcel has no recorded height (not TOD: see todEnvelope)
-const DEFAULT_HEIGHT: Record<Exclude<ProgramId, "tod">, number> = {
-  bill6: BILL6_DEFAULT_HEIGHT_LIMIT,
-  bill7: BILL7_DEFAULT_HEIGHT_LIMIT,
-  standard: STD_DEFAULT_HEIGHT_LIMIT,
-  h201: H201_DEFAULT_HEIGHT_LIMIT,
-};
+const DEFAULT_HEIGHT = (program: Exclude<ProgramId, "tod">): number =>
+  FALLBACK_LOTS[program].height_limit;
 
 /** A pathway's height limit and FAR for a parcel. `opts` is TOD only. */
 export function pathwayEnvelope(
@@ -340,7 +332,7 @@ export function pathwayEnvelope(
   const height = zoneHeightCap(
     parcel.zone_class,
     parcel.lot_sqft,
-    parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT[program]
+    parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT(program)
   );
   switch (program) {
     // 201H builds on current zoning, so it takes the Ord. 26-7 FAR too
