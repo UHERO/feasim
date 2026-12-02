@@ -250,7 +250,18 @@ export const VACANCY = {
 export const INCOME = {
   application_fee: 50,
   lease_renewal: 200,
+  // each year, 30% of units turn over (application fee) and 70% renew
+  turnover_share: 0.3,
+  renewal_share: 0.7,
 };
+
+/** annual admin income: application fees on turnover plus renewal fees */
+export function adminIncome(units: number): number {
+  return (
+    units * INCOME.turnover_share * INCOME.application_fee +
+    units * INCOME.renewal_share * INCOME.lease_renewal
+  );
+}
 
 // operating expense rates
 export const EXPENSES = {
@@ -427,6 +438,10 @@ export const PREVAILING_WAGE = {
   labor_premium: 0.45,
 };
 
+/** Bill 7's height cap, ft, and statutory FAR (ROH Chapter 32). */
+export const BILL7_MAX_HEIGHT = 60;
+export const BILL7_FAR = 4.0;
+
 // post-construction grant for one affordable unit of the given floor area
 export function postGrantPerUnit(unit_sqft: number): number {
   return unit_sqft < GRANT.small_unit_sqft
@@ -444,9 +459,22 @@ export function mixPostGrant(mix_key: string): number {
   );
 }
 
+/** the grant a Bill 7 grant type pays per unit when no amount is set:
+ *  $50,000 pre-construction; post-construction $12,000 per affordable unit,
+ *  or $40/sqft for units under 300 sqft, blended over the unit mix */
+export function statutoryGrant(
+  grant_type?: SliderInputs["grant_type"],
+  unit_type = "studio50_1br50"
+): number {
+  return grant_type === "pre_construct"
+    ? GRANT.pre_construct
+    : mixPostGrant(unit_type);
+}
+
 // parking
 export const PARKING = {
-  // default stalls per dwelling unit (tod fallback)
+  /** @deprecated not read by the model; each pathway's parking default is
+   *  `parking_ratio` in src/defaults.ts (TOD and 201H 0.9) */
   stalls_per_unit: 0.9,
   // gross sqft per stall incl. drive aisles (Ulupono 2020)
   stall_sqft: 330,
@@ -573,7 +601,7 @@ export const BICYCLE_PARKING = {
 /** § 21-6.40(a): the districts that require bicycle parking (apartment,
  *  AMX, business, BMX, resort and Waikiki; not industrial) */
 export function bicycleRequired(zone_class: string): boolean {
-  return !INDUSTRIAL.includes(zone_class);
+  return !INDUSTRIAL_ZONES.includes(zone_class);
 }
 
 /** Table 21-6.3: short- and long-term spaces for the housing and the retail,
@@ -1731,6 +1759,7 @@ export interface SliderInputs {
   stepback_trigger_ft?: number;
   stepback_above_ft?: number;
   stepback_ft_per_10ft?: number;
+  /** @deprecated not read by the model; the permanent loan rate is `permanent_rate` */
   mortgage?: number;
   park?: "exempt" | "in_lieu";
   permitting_months?: number;
@@ -1948,7 +1977,6 @@ export function calcFAR(zone_class: string, lot_sqft: number): number {
     if (lot_sqft < 20000) return 0.00003 * lot_sqft + 1.3;
     return 1.9;
   }
-  if (zone_class === "B-1") return 1.0;
   // Resort, Table 21-3.4
   if (zone_class === "Resort" || zone_class === "ResMix" || zone_class === "ResCom") {
     if (lot_sqft < 10000) return 0.00006 * lot_sqft + 0.4;
@@ -1961,10 +1989,10 @@ export function calcFAR(zone_class: string, lot_sqft: number): number {
   // IMX-1 § 21-3.140-1(c)(1) scales with the use mix; a residential model
   // takes the base rung.
   if (zone_class === "IMX-1") return 1.5;
-  // Table 21-3.4; the open-space bonus (§ 21-3.120-2(c)) is added by each
-  // pathway that allows it (openSpaceBonusOver)
-  if (zone_class === "B-2" || zone_class === "BMX-3") return 2.5;
-  if (zone_class === "BMX-4") return 4.0;
+  // Table 21-3.4 (BUSINESS_FAR, shared with calcFarBill6); the open-space
+  // bonus (§ 21-3.120-2(c)) is added by each pathway that allows it
+  // (openSpaceBonusOver)
+  if (zone_class in BUSINESS_FAR) return BUSINESS_FAR[zone_class];
   return 0;
 }
 
@@ -2011,16 +2039,14 @@ export const OPEN_SPACE_FAR_CEILING: Record<string, number> = {
   "BMX-4": 7.5,
 };
 
-// Table 21-3.3 districts; calcFAR still holds older lot-scaled formulas other
-// pathways depend on, so calcFarBill6 supplies the current flat figures.
-const TABLE_21_3_3 = ["A-1", "AMX-1", "A-2", "AMX-2", "A-3", "AMX-3"];
-
 /**
  * Base FAR by district family: Table 21-3.3 for the apartment districts,
  * calcFAR (Table 21-3.4 and the others) for the rest.
  */
 export function baseFar(zone_class: string, lot_sqft = 0): number {
-  if (TABLE_21_3_3.includes(zone_class)) return calcFarBill6(zone_class);
+  // calcFAR still holds the older lot-scaled formulas other pathways depend
+  // on, so calcFarBill6 supplies Table 21-3.3's current flat figures
+  if (APARTMENT_ZONES.includes(zone_class)) return calcFarBill6(zone_class);
   return calcFAR(zone_class, lot_sqft);
 }
 
@@ -2141,7 +2167,7 @@ export function todHeightPdt(
 // that via the BMX-3 use import (§ 21-9.100-5(d)(1)). Under PD-T only IMX-1
 // may have dwellings: up to 10 per zoning lot above the ground floor, with a
 // special district permit (§ 21-9.100-7(c)).
-const INDUSTRIAL = ["I-1", "I-2", "I-3", "IMX-1"];
+export const INDUSTRIAL_ZONES = ["I-1", "I-2", "I-3", "IMX-1"];
 export const IMX1_PDT_MAX_UNITS = 10;
 
 export type ResidentialUse = "permitted" | "discretionary" | "not_permitted";
@@ -2150,7 +2176,7 @@ export function residentialUse(
   zone_class: string,
   regime: "pdt" | "ipdt"
 ): ResidentialUse {
-  if (!INDUSTRIAL.includes(zone_class)) return "permitted";
+  if (!INDUSTRIAL_ZONES.includes(zone_class)) return "permitted";
   if (regime === "ipdt") return "permitted"; // BMX-3 uses imported
   return zone_class === "IMX-1" ? "discretionary" : "not_permitted";
 }
@@ -2255,6 +2281,7 @@ const BUSINESS_FAR: Record<string, number> = {
   "BMX-4": 4.0,
 };
 
+// the apartment and apartment mixed-use districts (Table 21-3.3)
 const APARTMENT_ZONES = ["A-1", "A-2", "A-3", "AMX-1", "AMX-2", "AMX-3"];
 
 // get lot coverage by zone class, tiered max building area
@@ -3373,8 +3400,8 @@ export function calcPermanentLoan(
   noi: number,
   permanent_rate: number,
   hold_years: number,
-  amort_years: number = HOLD.amort_years,
-  min_dscr: number = 1.2
+  amort_years: number,
+  min_dscr: number
 ): {
   perm_principal: number;
   monthly_pmt: number;

@@ -30,11 +30,10 @@ import {
   excavationDepthByZone,
   FINANCING,
   floorPlates,
-  GRANT,
   HOLD,
-  INCOME,
+  adminIncome,
   mixFixtureUnits,
-  mixPostGrant,
+  statutoryGrant,
   mixRentByAmi,
   mixUnitSize,
   ParcelOutput,
@@ -74,10 +73,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const grant_type = sliders.grant_type ?? BILL7_DEFAULTS.grant_type;
   // per affordable unit; post-construction pays $40/sqft below 300 sqft
   const grant_amount =
-    sliders.grant_amount ??
-    (grant_type === "pre_construct"
-      ? GRANT.pre_construct
-      : mixPostGrant(unit_type));
+    sliders.grant_amount ?? statutoryGrant(grant_type, unit_type);
   const include_retail = sliders.include_retail ?? BILL7_DEFAULTS.include_retail;
   const retail_rent = sliders.retail_rent ?? BILL7_DEFAULTS.retail_rent;
   const affordable_ami = sliders.affordable_ami ?? BILL7_DEFAULTS.affordable_ami;
@@ -326,9 +322,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
 
   // Trey said to implement car parking for now (7/20/26)
   const parking_income = calcParkingIncome(env.stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
   const pgi = pri + parking_income + admin_income;
   const vacancy_loss = pgi * VACANCY.rental;
   const residential_egi = pgi - vacancy_loss;

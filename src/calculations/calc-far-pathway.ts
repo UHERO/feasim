@@ -19,7 +19,7 @@ import {
   excavationDepthByZone,
   FINANCING,
   floorPlates,
-  INCOME,
+  adminIncome,
   legalParkingRatio,
   lotAfterOpenSpace,
   mixAffordablePrice,
@@ -233,9 +233,7 @@ function farPathwayRental(
     affordable_rent * afd_rent_units * 12 + market_rent * mkt_rent_units * 12;
 
   const parking_income = calcParkingIncome(parking_stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
 
   const pgi = pri + parking_income + admin_income;
   const vacancy_loss = pgi * VACANCY.rental;

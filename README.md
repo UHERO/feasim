@@ -241,7 +241,7 @@ calcSingle({
 | `calcSingle(inputs)` | The model: `SliderInputs` in, `ParcelOutput` out |
 | `PATHWAY_DEFAULTS[program]`, `DEFAULT_INPUTS[program]` | Each pathway's default assumptions (the same object) |
 | `FEASIM_DEFAULTS`, `BILL6_DEFAULTS`, `STANDARD_DEFAULTS`, `TOD_DEFAULTS`, `H201_DEFAULTS`, `BILL7_DEFAULTS` | The shared defaults, and each pathway's |
-| `defaultsFor(program)`, `statutoryGrant(grant_type)`, `EXAMPLE_LOTS[program]` | A pathway's defaults by id, the grant a grant type pays, and the Project View's example lot |
+| `defaultsFor(program)`, `statutoryGrant(grant_type, unit_type?)`, `EXAMPLE_LOTS[program]`, `FALLBACK_LOTS[program]` | A pathway's defaults by id, the grant per unit a grant type pays (post-construction is blended over the unit mix, for the $40/sqft rule on units under 300 sqft), the Project View's example lot, and the lot a direct `calcSingle` call falls back to |
 | `overallLevel(result)` | The verdict: `"strong"`, `"marginal"` or `"poor"` |
 | `todIneligibleReason(parcel)`, `todNotApplicableReason(parcel, tier)` | Why a lot can't use a TOD permit, or can't have housing at a tier |
 

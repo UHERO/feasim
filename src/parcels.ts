@@ -20,6 +20,9 @@ import {
   openSpaceRatio,
   zoneHeightCap,
   NONRESIDENTIAL_REQUIRED_ZONES,
+  INDUSTRIAL_ZONES,
+  BILL7_FAR,
+  BILL7_MAX_HEIGHT,
   residentialUse,
   todHeightLimit,
   todHeightPdt,
@@ -29,9 +32,8 @@ import {
 } from "./calculations/calc-shared";
 import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
 
-/** Bill 7's height cap, ft, and statutory FAR. */
-export const BILL7_MAX_HEIGHT = 60;
-export const BILL7_FAR = 4.0;
+// Bill 7's height cap and statutory FAR, defined in calc-shared.ts
+export { BILL7_FAR, BILL7_MAX_HEIGHT };
 
 /** A real parcel's physical envelope. */
 export interface Parcel {
@@ -100,8 +102,6 @@ export interface TodEnvelopeOpts {
   /** PD-T approval without a parenthetical: major permit height, not zoned */
   generous_height?: boolean;
 }
-
-const INDUSTRIAL_ZONES = ["I-1", "I-2", "I-3", "IMX-1"];
 
 /** null when the parcel clears every § 21-9.100-5(b) gate */
 export function todIneligibleReason(parcel: Parcel): string | null {

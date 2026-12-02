@@ -34,7 +34,7 @@ import {
   floorPlates,
   frontStripSqft,
   HOLD,
-  INCOME,
+  adminIncome,
   LOADING,
   lotCoverage,
   type HoldTaxRule,
@@ -287,9 +287,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
 
   // car parking income from the lever's stalls
   const parking_income = calcParkingIncome(env.stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
   const pgi = pri + admin_income + parking_income;
   const vacancy_loss = pgi * VACANCY.rental;
 

@@ -13,9 +13,10 @@ import {
   DEFAULT_TARGET_SPREAD,
   FEES,
   FINANCING,
-  GRANT,
   HOLD,
   PREVAILING_WAGE,
+  BILL7_FAR,
+  statutoryGrant,
   type ProgramId,
   type SliderInputs,
 } from "./calculations/calc-shared";
@@ -152,9 +153,8 @@ export const PATHWAY_DEFAULTS: Record<ProgramId, SliderInputs> = {
 export const defaultsFor = (program: string): SliderInputs =>
   PATHWAY_DEFAULTS[program as ProgramId] ?? BILL6_DEFAULTS;
 
-/** the grant amount a grant type pays per unit when none is set */
-export const statutoryGrant = (grant_type?: SliderInputs["grant_type"]) =>
-  grant_type === "pre_construct" ? GRANT.pre_construct : GRANT.post_construct;
+// the grant a grant type pays per unit when none is set (calc-shared.ts)
+export { statutoryGrant };
 
 /** The hypothetical lot each pathway opens on when there is no parcel (the
  *  dashboard's Project View): an example, not an assumption of the model. */
@@ -180,7 +180,7 @@ export const FALLBACK_LOTS = {
   standard: { lot_sqft: 5000, height_limit: 30, zone_class: "AMX-1" },
   h201: { lot_sqft: 5000, height_limit: 30, zone_class: "A-2" },
   tod: { lot_sqft: 5000, height_limit: 60, zone_class: "AMX-1" },
-  bill7: { lot_sqft: 5000, height_limit: 30, max_far: 4.0 },
+  bill7: { lot_sqft: 5000, height_limit: 30, max_far: BILL7_FAR },
 } as const satisfies Record<
   ProgramId,
   Pick<SliderInputs, "lot_sqft" | "height_limit" | "zone_class" | "max_far">
