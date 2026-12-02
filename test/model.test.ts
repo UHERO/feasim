@@ -59,6 +59,8 @@ import {
   wsfcCategory,
   calcFarBill6,
   calcParcel,
+  commercialFracByZone,
+  permitsGroundFloorRetail,
   calcSingle,
   overallLevel,
   parcelInputs,
@@ -74,7 +76,23 @@ import {
   stepBackOf,
   yardFootprint,
   zoneStepBack,
+  openSpaceRatio,
+  zoneHeightCap,
+  MAX_GROUND_LOBBY_SQFT,
+  minNonresidentialSqft,
+  nonresidentialRequired,
+  BILL6_DEFAULTS,
+  BILL7_DEFAULTS,
+  defaultsFor,
+  EXAMPLE_LOTS,
+  FEASIM_DEFAULTS,
+  H201_DEFAULTS,
+  PATHWAY_DEFAULTS,
+  STANDARD_DEFAULTS,
+  statutoryGrant,
+  TOD_DEFAULTS,
 } from "../src";
+import * as feasim from "../src";
 import {
   calcParkArea,
   calcSoftCosts,
@@ -523,6 +541,59 @@ describe("pathwayEnvelope", () => {
   });
 });
 
+describe("default assumptions (src/defaults.ts)", () => {
+  it("are the pathway defaults the parcel functions use", () => {
+    expect(DEFAULT_INPUTS).toBe(PATHWAY_DEFAULTS);
+    for (const program of PROGRAMS) {
+      expect(defaultsFor(program).program).toBe(program);
+      expect(EXAMPLE_LOTS[program].lot_sqft).toBeGreaterThan(0);
+    }
+    expect(defaultsFor("nonsense")).toBe(BILL6_DEFAULTS);
+  });
+
+  it("start from FEASIM_DEFAULTS, which every pathway shares", () => {
+    for (const program of PROGRAMS)
+      for (const key of Object.keys(FEASIM_DEFAULTS) as (keyof typeof FEASIM_DEFAULTS)[])
+        expect(key in PATHWAY_DEFAULTS[program], `${program} ${key}`).toBe(true);
+    // a pathway's own values
+    expect(BILL7_DEFAULTS.market_ami).toBe("ami_100");
+    expect(H201_DEFAULTS.affordability).toBe(0.51);
+    expect(TOD_DEFAULTS.parking_ratio).toBe(0.9);
+    expect(STANDARD_DEFAULTS.parking_ratio).toBe(FEASIM_DEFAULTS.parking_ratio);
+  });
+
+  it("list every input an app sets, derived ones as undefined", () => {
+    for (const program of PROGRAMS) {
+      expect("open_space_bonus_mode" in PATHWAY_DEFAULTS[program], program).toBe(true);
+      expect("business_housing" in PATHWAY_DEFAULTS[program], program).toBe(true);
+      expect("cap_rate" in PATHWAY_DEFAULTS[program], program).toBe(true);
+    }
+    expect("grant_amount" in BILL7_DEFAULTS).toBe(true);
+    expect(BILL7_DEFAULTS.grant_amount).toBeUndefined();
+    expect(statutoryGrant("post_construct")).toBe(GRANT.post_construct);
+    expect(statutoryGrant("pre_construct")).toBe(GRANT.pre_construct);
+    // an unset grant amount still follows the grant type
+    const lot = { ...BILL7_DEFAULTS, ...EXAMPLE_LOTS.bill7 };
+    expect(calcSingle({ ...lot, grant_type: "pre_construct" })).toEqual(
+      calcSingle({ ...lot, grant_type: "pre_construct", grant_amount: GRANT.pre_construct })
+    );
+  });
+
+  it("are the fallbacks each pathway's calculator uses", () => {
+    // a caller who sets only the lot gets the same result as one who passes
+    // every default: the calculators read the same values. Two inputs are
+    // derived when unset, by design: parking (the Article 6 minimum) and
+    // lease-up (from the absorption rate)
+    for (const program of PROGRAMS)
+      for (const include_retail of [false, true]) {
+        const d = PATHWAY_DEFAULTS[program];
+        const lot = { ...EXAMPLE_LOTS[program], include_retail };
+        const derived = { parking_ratio: d.parking_ratio, leaseup_months: d.leaseup_months };
+        expect(calcSingle({ program, ...lot, ...derived }), program).toEqual(calcSingle({ ...d, ...lot }));
+      }
+  });
+});
+
 describe("parcelInputs", () => {
   it("is the pathway defaults plus the parcel's envelope", () => {
     for (const program of PROGRAMS) {
@@ -709,8 +780,89 @@ describe("TOD pathway", () => {
       expect(todNotApplicableReason(TOD.ipdtIndustrial, tier)).toMatch(/needs IPD-T approval/);
     }
     expect(todNotApplicableReason(TOD.ipdtIndustrial, "with_benefits")).toBeNull();
+    // and a lot that can't be approved has no housing at any tier
+    for (const zone_class of ["I-1", "I-2", "I-3", "IMX-1"]) {
+      const small = { ...TOD.ipdtIndustrial, zone_class, lot_sqft: 10000 };
+      const notUrban = { ...TOD.ipdtIndustrial, zone_class, slu_urban: false };
+      expect(todNotApplicableReason(small, "with_benefits"), zone_class).toMatch(/needs IPD-T approval: .*20,000 sqft minimum/);
+      expect(todNotApplicableReason(notUrban, "with_benefits"), zone_class).toMatch(/needs IPD-T approval: .*urban district/);
+      for (const tier of TIERS)
+        for (const lot of [small, notUrban]) {
+          expect(pathwayEnvelope("tod", lot, { tier }), `${zone_class} ${tier}`).toMatchObject({ status: "not_applicable", max_units: 0 });
+          expect(calcParcel("tod", lot, {}, { tier }).max_units, `${zone_class} ${tier}`).toBe(0);
+        }
+      // at exactly the minimum, approval is possible
+      expect(todNotApplicableReason({ ...small, lot_sqft: 20000 }, "with_benefits"), zone_class).toBeNull();
+    }
+    // a small lot in a zone that allows housing keeps its zoning instead
+    expect(pathwayEnvelope("tod", TOD.smallLot, { tier: "with_benefits" }).status).toBe("ineligible");
     // other zones: always applicable
     for (const tier of TIERS) expect(todNotApplicableReason(TOD.ipdtCore, tier)).toBeNull();
+  });
+
+  it("has no housing on industrial lots outside every TOD district", () => {
+    for (const zone_class of ["I-1", "I-2", "I-3", "IMX-1"]) {
+      const lot: Parcel = { ...TOD.outside, zone_class };
+      for (const tier of TIERS) {
+        expect(todNotApplicableReason(lot, tier), `${zone_class} ${tier}`).toMatch(/not permitted in .* \(Table 21-5\.1\)/);
+        expect(pathwayEnvelope("tod", lot, { tier }), `${zone_class} ${tier}`).toMatchObject({ status: "not_applicable", max_units: 0 });
+        expect(calcParcel("tod", lot, {}, { tier }).max_units, `${zone_class} ${tier}`).toBe(0);
+        // levers can't bring it back
+        expect(calcParcel("tod", lot, { max_far: 9, height_limit: 300 }, { tier }).max_units, `${zone_class} ${tier}`).toBe(0);
+      }
+      // no recorded height still comes first
+      expect(pathwayEnvelope("tod", { ...lot, height: 0 }).status, zone_class).toBe("not_modeled");
+    }
+    // other zones outside the districts keep their base zoning
+    for (const tier of TIERS) {
+      expect(todNotApplicableReason(TOD.outside, tier), tier).toBeNull();
+      expect(pathwayEnvelope("tod", TOD.outside, { tier }).status, tier).toBe("ineligible");
+      expect(calcParcel("tod", TOD.outside, {}, { tier }).max_units, tier).toBeGreaterThan(0);
+    }
+  });
+
+  it("needs the state urban district for PD-T and IPD-T approval, not for special district permits", () => {
+    // § 21-9.100-5(b)(4) is IPD-T's; DPP's instructions add it for PD-T
+    // approval; § 21-9.100-8 and Table 21-9.8 have none
+    const urban: Parcel = { ...TOD.pdtMapBonus, zone_class: "BMX-3", lot_sqft: 30000 };
+    const notUrban: Parcel = { ...urban, slu_urban: false };
+    for (const tier of ["minor_sd", "major_sd"] as const) {
+      const env = pathwayEnvelope("tod", notUrban, { tier });
+      expect(env, tier).toEqual(pathwayEnvelope("tod", urban, { tier }));
+      expect(env.status, tier).toBe("eligible");
+    }
+    expect(pathwayEnvelope("tod", notUrban, { tier: "with_benefits" })).toMatchObject({
+      status: "ineligible",
+      far_source: "base",
+      status_reason: expect.stringMatching(/urban district/),
+    });
+    // IPD-T has no special district permits, so the urban rule still applies
+    expect(pathwayEnvelope("tod", TOD.notUrban, { tier: "with_benefits" }).status).toBe("ineligible");
+  });
+
+  it("caps IMX-1 under PD-T at 10 units on lots that can't get the permit", () => {
+    // a small lot, and a lot outside the urban district, keep their zoning at
+    // PD-T Approval but not more than 10 units
+    const small = { ...TOD.pdtImx1, lot_sqft: 10000 };
+    const notUrban = { ...TOD.pdtImx1, lot_sqft: 95000, slu_urban: false };
+    for (const lot of [small, notUrban]) {
+      const env = pathwayEnvelope("tod", lot, { tier: "with_benefits" });
+      expect(env).toMatchObject({ status: "ineligible", far_source: "base", max_units: IMX1_PDT_MAX_UNITS });
+      expect(env.status_reason).toMatch(/limited to 10 units/);
+      // minor and major permits have no lot minimum or urban rule
+      for (const tier of ["minor_sd", "major_sd"] as const)
+        expect(pathwayEnvelope("tod", lot, { tier }), tier).toMatchObject({ status: "eligible", max_units: IMX1_PDT_MAX_UNITS });
+      for (const tier of ["minor_sd", "major_sd", "with_benefits"] as const) {
+        const units = calcParcel("tod", lot, {}, { tier }).max_units;
+        expect(units, tier).toBeGreaterThan(0);
+        expect(units, tier).toBeLessThanOrEqual(IMX1_PDT_MAX_UNITS);
+      }
+    }
+    // base still has no housing
+    for (const lot of [small, notUrban])
+      expect(pathwayEnvelope("tod", lot, { tier: "base" })).toMatchObject({ status: "not_applicable", max_units: 0 });
+    // the cap is IMX-1's only: a small PD-T lot in another zone has none
+    expect(pathwayEnvelope("tod", { ...small, zone_class: "BMX-3" }, { tier: "with_benefits" }).max_units).toBeUndefined();
   });
 
   it("caps IMX-1 under PD-T at 10 units", () => {
@@ -1212,10 +1364,29 @@ describe("Article 6 parking minimums", () => {
     const base = { plates: flat(10, 10000), far_cap: 1e9, retail_cap: 10000, retail_share: 0.2, unit_size: 500, ...article6Parking(5000) };
     const housing = podiumEnvelope({ ...base, retail_cap: 0, parking_ratio: 0.5 });
     expect(housing.stalls).toBe(roundHalfUp(0.5 * housing.units));
-    const mixed = podiumEnvelope({ ...base, parking_ratio: 0.5 });
+    const mixed = podiumEnvelope({ ...base, parking_ratio: 0.5, legal_ratio: true });
     expect(mixed.stalls).toBe(roundHalfUp(0.9 * (0.5 * mixed.units + mixed.retail_sqft / 500)));
+    // a ratio the user sets isn't a required one: only the retail's stalls are reduced
+    const set = podiumEnvelope({ ...base, parking_ratio: 0.5 });
+    expect(set.stalls).toBe(roundHalfUp(0.5 * set.units + (0.9 * set.retail_sqft) / 500));
     // retail stalls are required even when the housing ratio is 0
     expect(podiumEnvelope({ ...base, parking_ratio: 0 }).stalls).toBe(roundHalfUp(2000 / 500));
+  });
+
+  it("builds a set ratio as given, so the exemption never adds stalls per unit", () => {
+    for (const program of ["bill6", "standard", "h201"] as const)
+      for (const zone_class of ["B-1", "B-2", "BMX-3", "AMX-2"])
+        for (const include_retail of [false, true]) {
+          const lot: Parcel = { lot_sqft: 25000, zone_class, height: 60 };
+          const run = (parking_exempt: boolean) => calcParcel(program, { ...lot, parking_exempt }, { include_retail, business_housing: "above" });
+          const ratio = DEFAULT_INPUTS[program].parking_ratio!;
+          const exempt = run(true);
+          const not = run(false);
+          const name = `${program} ${zone_class} ${include_retail}`;
+          expect(exempt.parking_stalls, name).toBe(roundHalfUp(ratio * exempt.max_units));
+          expect(not.parking_stalls, name).toBe(roundHalfUp(ratio * not.max_units + (0.9 * not.net_commercial_sqft) / 0.8 / 500));
+          expect(exempt.parking_stalls / exempt.max_units, name).toBeLessThanOrEqual(not.parking_stalls / not.max_units + 0.01);
+        }
   });
 
   it("requires no stalls on a parcel exempt under § 21-6.20(a)", () => {
@@ -1280,8 +1451,10 @@ describe("TOD special district front strip", () => {
 
 describe("height step-backs", () => {
   it("applies the LUO rules by zone", () => {
-    for (const zone of ["A-2", "A-3", "AMX-2", "AMX-3", "B-2", "BMX-3", "BMX-4", "IMX-1"])
+    for (const zone of ["A-2", "A-3", "AMX-2", "AMX-3", "B-2", "BMX-3", "IMX-1"])
       expect(zoneStepBack(zone)).toEqual({ trigger_ft: 40, above_ft: 40, ft_per_10ft: 1 });
+    // BMX-4's rule is a 65° street plane (§ 21-3.120-2(c)(5)), not a step-back
+    expect(zoneStepBack("BMX-4")).toBeUndefined();
     expect(zoneStepBack("Resort")).toEqual({ trigger_ft: 30, above_ft: 30, ft_per_10ft: 1 });
     expect(zoneStepBack("Apart")).toEqual({ trigger_ft: 40, above_ft: 40, ft_per_10ft: 1, front: true });
     for (const zone of ["A-1", "AMX-1", "R-5"]) expect(zoneStepBack(zone)).toBeUndefined();
@@ -1340,7 +1513,8 @@ describe("open-space bonus", () => {
   );
 
   it.each(cases)("%s %s at %i ft keeps the better of with and without the bonus", (program, zone, height) => {
-    const inputs = parcelInputs(program, site(zone, height), {}, { tier: "with_benefits" });
+    // one B-2 housing option (§ 21-5.50-1(c)), so only the bonus varies
+    const inputs = parcelInputs(program, site(zone, height), { business_housing: "above" }, { tier: "with_benefits" });
     const bonus = inputs.open_space_bonus ?? 0;
     expect(bonus).toBeGreaterThan(0);
     const withBonus = RUN[program](inputs);
@@ -1361,16 +1535,18 @@ describe("open-space bonus", () => {
   });
 
   it("keeps the bigger building where neither version pencils", () => {
-    // 10,000 sqft BMX-4 at 60 ft loses money either way at $475/sqft; the bonus
-    // would give up 70% of the lot to open space for floor area the height
-    // can't hold
+    // 10,000 sqft BMX-4 at 60 ft loses money either way at $475/sqft; at 10:1
+    // (§ 21-3.120-2(c)(8)) the bonus gives up 35% of the lot
     const levers = { unit_type: "one_bb_100", parking_ratio: 0.5, hard_cost_per_sqft: 475 };
-    const r = calcParcel("bill6", { lot_sqft: 10000, zone_class: "BMX-4", height: 60 }, levers);
-    expect(r.rlv).toBeLessThan(0);
-    expect(r.open_space_bonus).toBe(0);
-    expect(r.max_units).toBeGreaterThanOrEqual(
-      calcParcel("bill6", { lot_sqft: 10000, zone_class: "BMX-3", height: 60 }, levers).max_units
-    );
+    const lot: Parcel = { lot_sqft: 10000, zone_class: "BMX-4", height: 60 };
+    const inputs = parcelInputs("bill6", lot, levers);
+    const bonus = inputs.open_space_bonus ?? 0;
+    const withBonus = calcbill6Single(inputs);
+    const without = calcbill6Single({ ...inputs, open_space_bonus: 0, max_far: inputs.max_far! - bonus });
+    const r = calcParcel("bill6", lot, levers);
+    expect(withBonus.rlv).toBeLessThan(0);
+    expect(without.rlv).toBeLessThan(0);
+    expect(r.buildable_sqft).toBe(Math.max(withBonus.buildable_sqft, without.buildable_sqft));
   });
 
   it("skips the bonus a 60 ft BMX-4 building can't use", () => {
@@ -1395,7 +1571,8 @@ describe("open-space bonus", () => {
   });
 
   describe("open_space_bonus_mode", () => {
-    const levers = { unit_type: "one_bb_100", parking_ratio: 0.5 };
+    // one B-2 housing option (§ 21-5.50-1(c)), so only the bonus varies
+    const levers = { unit_type: "one_bb_100", parking_ratio: 0.5, business_housing: "above" } as const;
 
     it.each(cases)("%s %s at %i ft: on takes it, off doesn't, auto picks", (program, zone, height) => {
       const inputs = parcelInputs(program, site(zone, height), levers, { tier: "with_benefits" });
@@ -1657,5 +1834,314 @@ describe("park dedication toggle", () => {
     const b7 = calcParcel("bill7", site, { park: "in_lieu" });
     expect(b7.affordable_units).toBeGreaterThan(0);
     expect(fee(b7)).toBeLessThan(200 + calcParkArea(b7.max_units, b7.buildable_sqft) * 130);
+  });
+});
+
+describe("ground-floor retail in business districts", () => {
+  const lot = (zone_class: string): Parcel => ({ lot_sqft: 20000, zone_class, height: 60 });
+  const retail = { include_retail: true };
+
+  it("is permitted in B-1 and B-2, as in BMX", () => {
+    for (const zone of ["B-1", "B-2", "BMX-3", "BMX-4"]) {
+      expect(permitsGroundFloorRetail(zone), zone).toBe(true);
+      expect(commercialFracByZone(zone), zone).toBe(commercialFracByZone("BMX-3"));
+    }
+    // apartment districts still allow none
+    expect(permitsGroundFloorRetail("A-2")).toBe(false);
+    expect(commercialFracByZone("A-2")).toBe(0);
+  });
+
+  it.each(["bill6", "standard", "h201"] as const)("%s builds retail in B-1 and B-2 when it's on", (program) => {
+    for (const zone of ["B-1", "B-2"]) {
+      expect(calcParcel(program, lot(zone), retail).net_commercial_sqft, zone).toBeGreaterThan(0);
+    }
+    // B-1 and B-2 must build some whether it's on or not (§ 21-5.50-1(c))
+    for (const zone of ["BMX-3", "BMX-4"]) expect(calcParcel(program, lot(zone)).net_commercial_sqft, zone).toBe(0);
+    expect(calcParcel(program, lot("A-2"), retail).net_commercial_sqft).toBe(0);
+  });
+});
+
+describe("B-1 and B-2 nonresidential space (§ 21-5.50-1(c))", () => {
+  const ACRE = 43560;
+  const FAR_PROGRAMS = ["bill6", "standard", "h201"] as const;
+  const LOTS: Parcel[] = ["B-1", "B-2"].flatMap((zone_class) =>
+    [5000, 20000, 2 * ACRE, 5 * ACRE, 10 * ACRE].map((lot_sqft) => ({
+      zone_class,
+      lot_sqft,
+      height: zone_class === "B-1" ? 40 : 60,
+    }))
+  );
+  const name = (p: Parcel) => `${p.zone_class} ${p.lot_sqft}`;
+  const retail = (r: ParcelOutput) => r.net_commercial_sqft / 0.8;
+
+  it("sets option (B)'s minimum by lot size", () => {
+    expect(minNonresidentialSqft(10000)).toBe(2000);
+    expect(minNonresidentialSqft(3 * ACRE)).toBeCloseTo(0.2 * 3 * ACRE, 6);
+    // over 3 acres: 10,000 sqft or 0.05 FAR
+    expect(minNonresidentialSqft(4 * ACRE)).toBe(10000);
+    expect(minNonresidentialSqft(6 * ACRE)).toBeCloseTo(0.05 * 6 * ACRE, 6);
+    // over 7 acres: 40,000 sqft or 0.05 FAR
+    expect(minNonresidentialSqft(8 * ACRE)).toBe(40000);
+    expect(minNonresidentialSqft(20 * ACRE)).toBeCloseTo(0.05 * 20 * ACRE, 6);
+  });
+
+  it("applies to B-1 and B-2 only, and not to an approved IPD-T project", () => {
+    for (const zone of ["B-1", "B-2"]) {
+      expect(nonresidentialRequired(zone), zone).toBe(true);
+      expect(nonresidentialRequired(zone, true), zone).toBe(false);
+    }
+    for (const zone of ["A-2", "AMX-2", "BMX-3", "BMX-4", "IMX-1", "Resort"])
+      expect(nonresidentialRequired(zone), zone).toBe(false);
+  });
+
+  it.each(FAR_PROGRAMS)("%s: no building is all housing, whatever the levers", (program) => {
+    for (const lot of LOTS)
+      for (const levers of [
+        {},
+        { parking_ratio: 0 },
+        { include_retail: true },
+        { include_retail: true, retail_share: 0 },
+        { open_space_bonus_mode: "off" },
+      ] as Partial<SliderInputs>[]) {
+        const r = calcParcel(program, lot, levers);
+        expect(r.max_units, name(lot)).toBeGreaterThan(0);
+        expect(retail(r), name(lot)).toBeGreaterThan(0);
+        if (r.business_housing === "min_floor_area")
+          expect(retail(r), name(lot)).toBeGreaterThanOrEqual(minNonresidentialSqft(lot.lot_sqft) - 1e-6);
+        else expect(r.business_housing, name(lot)).toBe("above");
+        // the retail counts toward FAR, and the building stays in its height
+        expect(r.buildable_sqft, name(lot)).toBeLessThanOrEqual(pathwayEnvelope(program, lot).max_far * lot.lot_sqft + 1);
+        expect(r.built_height, name(lot)).toBeLessThanOrEqual(r.height_limit);
+      }
+  });
+
+  it("takes the option with the higher residual land value, or more units where neither pencils", () => {
+    for (const lot of LOTS) {
+      // with no bonus in play, only the housing option varies
+      const run = (business_housing?: "above" | "min_floor_area") =>
+        calcParcel("bill6", lot, { business_housing, open_space_bonus_mode: "off" });
+      const above = run("above");
+      const by_area = run("min_floor_area");
+      const r = run();
+      expect(above.business_housing).toBe("above");
+      expect(by_area.business_housing).toBe("min_floor_area");
+      if (above.rlv > 0 || by_area.rlv > 0) expect(r.rlv, name(lot)).toBe(Math.max(above.rlv, by_area.rlv));
+      else expect(r.max_units, name(lot)).toBe(Math.max(above.max_units, by_area.max_units));
+      expect(run("above")).toEqual(calcParcel("bill6", lot, { business_housing: "above", open_space_bonus_mode: "off" }));
+    }
+  });
+
+  it("(A) keeps housing off the ground floor, with a small shop and a lobby of at most 1,500 sqft", () => {
+    for (const parking_ratio of [0, 0.5, 1.5]) {
+      const plates = [8000, 8000, 8000, 8000];
+      const base = { plates, far_cap: 1e9, unit_size: 400, parking_ratio, retail_cap: 1000, retail_share: 0.1 };
+      const env = podiumEnvelope({ ...base, housing_above: true });
+      expect(env.retail_sqft, `${parking_ratio}`).toBe(800);
+      expect(env.lobby_sqft, `${parking_ratio}`).toBeLessThanOrEqual(MAX_GROUND_LOBBY_SQFT);
+      // three floors above the ground at most
+      expect(env.residential_sqft, `${parking_ratio}`).toBeLessThanOrEqual(3 * 8000);
+      expect(env.built_floors, `${parking_ratio}`).toBeLessThanOrEqual(4);
+    }
+    // one storey can't put housing above anything
+    expect(
+      podiumEnvelope({ plates: [8000], far_cap: 1e9, unit_size: 400, parking_ratio: 0, retail_cap: 1000, retail_share: 0.1, housing_above: true }).units
+    ).toBe(0);
+  });
+
+  it("(A) sizes the shop at the default 10% of the ground floor; the retail lever overrides it", () => {
+    const big: Parcel = { zone_class: "B-2", lot_sqft: 5 * ACRE, height: 60 };
+    const small: Parcel = { zone_class: "B-2", lot_sqft: 5000, height: 60 };
+    const above = (p: Parcel, levers: Partial<SliderInputs> = {}) =>
+      retail(calcParcel("bill6", p, { business_housing: "above", open_space_bonus_mode: "off", ...levers }));
+    for (const p of [big, small]) {
+      const { height_limit } = pathwayEnvelope("bill6", p);
+      const [ground] = floorPlates({
+        floors: height_limit / 10,
+        floor_height: 10,
+        height_limit,
+        lot_sqft: p.lot_sqft,
+        coverage_plate: p.lot_sqft,
+        setback: 10,
+        stepback: zoneStepBack(p.zone_class),
+      });
+      expect(above(p), name(p)).toBeCloseTo(0.1 * ground, 6);
+      // the toggle at its default 10% builds the same shop; the lever alone does nothing
+      expect(above(p, { include_retail: true }), name(p)).toBeCloseTo(0.1 * ground, 6);
+      expect(above(p, { retail_share: 0.3 }), name(p)).toBeCloseTo(0.1 * ground, 6);
+      expect(above(p, { include_retail: true, retail_share: 0.2 }), name(p)).toBeCloseTo(0.2 * ground, 6);
+    }
+    // the slider at 0% is the same as the toggle off
+    for (const p of [big, small])
+      expect(above(p, { include_retail: true, retail_share: 0 })).toBe(above(p));
+  });
+
+  it("(B) builds no housing where its nonresidential space doesn't fit", () => {
+    const r = podiumEnvelope({ plates: [500, 500, 500], far_cap: 1e9, unit_size: 400, parking_ratio: 0, retail_cap: 0, retail_share: 0, retail_min: 1000 });
+    expect(r.units).toBe(0);
+  });
+
+  it("required retail earns rent and, off exempt lots, needs stalls at the Table 21-6.2 rate, with the toggle off or on", () => {
+    const lot: Parcel = { zone_class: "B-2", lot_sqft: 20000, height: 60 };
+    for (const program of FAR_PROGRAMS) {
+      const r = calcParcel(program, lot, { business_housing: "min_floor_area" });
+      expect(r.retail_egi, program).toBeGreaterThan(0);
+      const ratio = DEFAULT_INPUTS[program].parking_ratio!;
+      expect(r.parking_stalls, program).toBe(roundHalfUp(ratio * r.max_units + (0.9 * retail(r)) / 500));
+      const on = calcParcel(program, lot, { business_housing: "min_floor_area", include_retail: true });
+      expect(on.parking_stalls, program).toBe(roundHalfUp(ratio * on.max_units + (0.9 * retail(on)) / 500));
+      // with the lever unset the housing's stalls are required too, so they take it
+      const legal = calcSingle({ ...parcelInputs(program, lot, { business_housing: "min_floor_area" }), parking_ratio: undefined });
+      expect(legal.parking_stalls, program).toBe(roundHalfUp(0.9 * (legalParkingRatio("studio50_1br50") * legal.max_units + retail(legal) / 500)));
+      // an exempt lot's retail needs no stalls, so there is nothing to share
+      const exempt = calcParcel(program, { ...lot, parking_exempt: true }, { business_housing: "min_floor_area" });
+      expect(exempt.parking_stalls, program).toBe(roundHalfUp(ratio * exempt.max_units));
+      // (A)'s default shop is the toggle's default, so the two agree
+      expect(calcParcel(program, lot, { business_housing: "above", include_retail: true }), program).toEqual(
+        calcParcel(program, lot, { business_housing: "above" })
+      );
+    }
+  });
+
+  it("TOD: only an approved IPD-T project is exempt", () => {
+    const ipdt: Parcel = { zone_class: "B-2", lot_sqft: 30000, height: 60, tod_regime: "ipdt", slu_urban: true, station_area: "Kalihi" };
+    const run = (p: Parcel, tier: (typeof TIERS)[number]) => calcParcel("tod", p, {}, { tier });
+    expect(pathwayEnvelope("tod", ipdt, { tier: "with_benefits" }).bmx3_uses).toBe(true);
+    expect(run(ipdt, "with_benefits").net_commercial_sqft).toBe(0);
+    expect(run(ipdt, "with_benefits").business_housing).toBeUndefined();
+    expect(run(ipdt, "base").net_commercial_sqft).toBeGreaterThan(0);
+    // can't be approved, so not exempt
+    for (const p of [{ ...ipdt, lot_sqft: 10000 }, { ...ipdt, slu_urban: false }])
+      expect(run(p, "with_benefits").net_commercial_sqft).toBeGreaterThan(0);
+    // PD-T keeps the regular use table at every tier (§ 21-9.100-7)
+    for (const tier of TIERS) expect(run({ ...ipdt, tod_regime: "pdt" }, tier).net_commercial_sqft, tier).toBeGreaterThan(0);
+    // not a B district: no flag, no shop
+    expect(pathwayEnvelope("tod", { ...ipdt, zone_class: "BMX-3" }, { tier: "with_benefits" }).bmx3_uses).toBeUndefined();
+  });
+
+  it("leaves Bill 7 and the other districts alone", () => {
+    expect(calcParcel("bill7", { zone_class: "B-2", lot_sqft: 10000, height: 60 }).net_commercial_sqft).toBe(0);
+    for (const zone_class of ["A-2", "BMX-3", "BMX-4"]) {
+      const p: Parcel = { zone_class, lot_sqft: 20000, height: 60 };
+      expect(calcParcel("bill6", p, { business_housing: "min_floor_area" })).toEqual(calcParcel("bill6", p));
+      expect(calcParcel("bill6", p).business_housing).toBeUndefined();
+    }
+  });
+});
+
+describe("pathway default constants", () => {
+  // the exported per-pathway constants (which callers such as the calculator
+  // use as fallbacks) must match DEFAULT_INPUTS, or two tools disagree
+  // each pathway's constants by name (Bill 7's carry no prefix and no equity)
+  const constants = (prefix: string, fields: string[]) =>
+    Object.fromEntries(fields.map((f) => [f, (feasim as Record<string, unknown>)[`${prefix}DEFAULT_${f.toUpperCase()}`]]));
+  const FIELDS = ["hold_years", "equity", "land_cost", "permanent_rate"];
+  it.each([
+    ["bill6", "BILL6_", FIELDS],
+    ["standard", "STD_", FIELDS],
+    ["h201", "H201_", FIELDS],
+    ["tod", "TOD_", FIELDS],
+    ["bill7", "", ["hold_years", "land_cost", "permanent_rate"]],
+  ] as const)("%s matches DEFAULT_INPUTS", (program, prefix, fields) => {
+    const c = constants(prefix, [...fields]);
+    for (const v of Object.values(c)) expect(v).toBeTypeOf("number");
+    expect(DEFAULT_INPUTS[program]).toMatchObject(c);
+  });
+
+  it("holds 8 years everywhere but Bill 7, which holds 10", () => {
+    for (const program of ["bill6", "standard", "h201", "tod"] as const)
+      expect(DEFAULT_INPUTS[program].hold_years, program).toBe(8);
+    expect(DEFAULT_INPUTS.bill7.hold_years).toBe(10);
+  });
+});
+
+describe("loading and bicycle parking are sized for the units built", () => {
+  // a height-limited B-2 lot: 60 ft can't hold FAR 4.0, so raising the FAR
+  // limit further must not change the building
+  const lot: Parcel = { lot_sqft: 45085, zone_class: "B-2", height: 60, parking_exempt: true };
+  const at = (max_far: number) =>
+    calcbill6Single({ ...parcelInputs("bill6", lot, { market_ami: "ami_120" }), open_space_bonus: 0, max_far });
+
+  it("a FAR limit that doesn't bind leaves the building unchanged", () => {
+    const four = at(4), five = at(5), eight = at(8);
+    for (const r of [five, eight]) {
+      expect(r.max_units).toBe(four.max_units);
+      expect(r.podium_levels).toBe(four.podium_levels);
+      expect(r.loading_spaces).toBe(four.loading_spaces);
+      expect(r.hard_cost).toBeCloseTo(four.hard_cost, 0);
+      expect(r.rlv).toBeCloseTo(four.rlv, 0);
+    }
+  });
+
+  it.each([
+    { lot_sqft: 45085, zone_class: "B-2", height: 60 },
+    { lot_sqft: 268678, zone_class: "BMX-3", height: 60 },
+    { lot_sqft: 20000, zone_class: "A-2", height: 40 },
+    { lot_sqft: 60000, zone_class: "BMX-4", height: 150 },
+  ])("still meets the code minimums for $zone_class, $lot_sqft sq ft, $height ft", (p) => {
+    for (const program of ["bill6", "standard", "h201"] as const) {
+      const r = calcParcel(program, p);
+      expect(r.loading_spaces, program).toBeGreaterThanOrEqual(loadingSpaces(r.max_units, 0, 1));
+      const bike = bicycleSpaces(r.max_units, 0, 0);
+      expect(r.bicycle_spaces, program).toBeGreaterThanOrEqual(bike.short_term + bike.long_term);
+    }
+  });
+});
+
+describe("business district rules (Table 21-3.4, § 21-3.110-1, § 21-3.120-1, § 21-3.120-2)", () => {
+  it("earns open-space floor area at 5:1 in B-2 and BMX-3 and 10:1 in BMX-4", () => {
+    expect(openSpaceRatio("B-2")).toBe(5);
+    expect(openSpaceRatio("BMX-3")).toBe(5);
+    expect(openSpaceRatio("BMX-4")).toBe(10);
+    // BMX-4: 3.5 bonus FAR on 20,000 sq ft gives up 7,000 sq ft, not 14,000
+    expect(lotAfterOpenSpace(20000, 3.5, "BMX-4")).toBe(13000);
+    expect(lotAfterOpenSpace(20000, 1.0, "BMX-3")).toBe(16000);
+  });
+
+  it("leaves B-1's height to the parcel data (40 ft zoned), with no cap of its own", () => {
+    expect(zoneHeightCap("B-1", 20000, 40)).toBe(40);
+    expect(zoneHeightCap("B-1", 20000, 90)).toBe(90);
+  });
+
+  it("is a starting height: a lever can still go above it", () => {
+    const lot: Parcel = { lot_sqft: 20000, zone_class: "BMX-4", height: 450 };
+    expect(pathwayEnvelope("bill6", lot).height_limit).toBe(350);
+    expect(parcelInputs("bill6", lot, { height_limit: 400 }).height_limit).toBe(400);
+  });
+
+  it("starts TOD lots from the same BMX-4 height", () => {
+    const lot: Parcel = {
+      lot_sqft: 10000, zone_class: "BMX-4", height: 450, tod_regime: "ipdt", slu_urban: true, station_area: "Downtown", tod_precinct: "core",
+    };
+    const height = (p: Parcel, tier: (typeof TIERS)[number]) => pathwayEnvelope("tod", p, { tier }).height_limit;
+    // base, and approval a small lot can't get
+    for (const tier of TIERS) expect(height(lot, tier), tier).toBe(350);
+    // 35,000 sq ft or more keeps its zoned height, as do other zones
+    for (const tier of TIERS) {
+      expect(height({ ...lot, lot_sqft: 35000 }, tier), tier).toBe(450);
+      expect(height({ ...lot, zone_class: "BMX-3" }, tier), tier).toBe(450);
+    }
+    // approval goes to the plan's height (§ 21-9.100-5(e)(2)(B)): 400 ft in
+    // Downtown's core, 250 ft in its TIZ, where the existing 350 ft prevails
+    const mid = { ...lot, lot_sqft: 25000 };
+    expect(height(mid, "base")).toBe(350);
+    expect(height(mid, "with_benefits")).toBe(400);
+    expect(height({ ...mid, tod_precinct: "tiz" }, "with_benefits")).toBe(350);
+    // a lower zoned height is untouched, and a lever can still go above the cap
+    expect(height({ ...lot, height: 200 }, "base")).toBe(200);
+    expect(parcelInputs("tod", lot, { height_limit: 400 }).height_limit).toBe(400);
+  });
+
+  it("allows BMX-4 above 350 ft only on lots of 35,000 sq ft or more", () => {
+    expect(zoneHeightCap("BMX-4", 20000, 450)).toBe(350);
+    expect(zoneHeightCap("BMX-4", 40000, 450)).toBe(450);
+    expect(zoneHeightCap("BMX-4", 20000, 200)).toBe(200);
+    expect(zoneHeightCap("BMX-3", 20000, 450)).toBe(450);
+  });
+
+  it("steps back above 40 ft in B-2 and BMX-3, not in B-1 or BMX-4", () => {
+    expect(zoneStepBack("B-2")).toBeDefined();
+    expect(zoneStepBack("BMX-3")).toBeDefined();
+    expect(zoneStepBack("B-1")).toBeUndefined();
+    expect(zoneStepBack("BMX-4")).toBeUndefined();
   });
 });

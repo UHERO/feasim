@@ -14,19 +14,12 @@ import {
   calcPredevEquity,
   calcPropertyTax,
   calcSoftCosts,
-  commercialFracByZone,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_RETAIL_SHARE,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   excavationDepthByZone,
-  FEES,
   FINANCING,
   floorPlates,
-  HOLD,
-  INCOME,
+  adminIncome,
   legalParkingRatio,
   lotAfterOpenSpace,
   mixAffordablePrice,
@@ -34,10 +27,9 @@ import {
   mixRentByAmi,
   mixUnitSize,
   ParcelOutput,
-  DEFAULT_PERMITTING_MONTHS,
   podiumEnvelope,
+  retailProgram,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   runDevFlipStrategy,
@@ -50,23 +42,16 @@ import {
   zeroOutput,
   zoneStepBack,
 } from "./calc-shared";
-
-// defaults that differ in value between pathways that use this shared
-// pipeline (today, only in name — bill6 and standard share every value)
-export interface FarPathwayDefaults {
-  equity: number;
-  height_limit: number;
-  floor_height: number;
-  land_cost: number;
-  permanent_rate: number;
-  hold_years: number;
-}
+import type { FEASIM_DEFAULTS } from "../defaults";
 
 // the one real rule difference between pathways on this pipeline
 export interface FarPathwayRules {
   calcFar: (zone_class: string, lot_sqft: number) => number;
   calcCoverage: (zone_class: string, lot_sqft: number) => number;
-  defaults: FarPathwayDefaults;
+  // the pathway's default assumptions and the lot it falls back to when a
+  // direct call sets none (src/defaults.ts)
+  inputs: typeof FEASIM_DEFAULTS;
+  lot: { lot_sqft: number; height_limit: number; zone_class: string };
 }
 
 // =========================================================
@@ -80,11 +65,11 @@ function farPathwayHard(
   height_limit: number,
   floor_height: number,
   unit_type: string,
-  include_retail: boolean,
+  retail: ReturnType<typeof retailProgram>,
   setback: number,
   hard_cost_per_sqft: number,
   parking_ratio: number,
-  retail_share: number,
+  legal_ratio: boolean,
   max_far?: number,
   stepback?: StepBack,
   open_space_bonus = 0,
@@ -105,20 +90,21 @@ function farPathwayHard(
     lot_sqft,
     coverage_plate:
       envelopeCoverage(zone_class, far, coverage) *
-      lotAfterOpenSpace(lot_sqft, open_space_bonus),
+      lotAfterOpenSpace(lot_sqft, open_space_bonus, zone_class),
     setback,
     stepback,
   });
 
-  // commercial use checker, returns 0 if the selected zone isn't compatible
-  const commercial_frac = include_retail ? commercialFracByZone(zone_class) : 0;
   const env = podiumEnvelope({
     plates,
     far_cap,
-    retail_cap: commercial_frac * lot_sqft,
-    retail_share,
+    retail_cap: retail.retail_cap,
+    retail_share: retail.retail_share,
+    retail_min: retail.retail_min,
+    housing_above: retail.housing_above,
     unit_size: mixUnitSize(unit_type),
     parking_ratio,
+    legal_ratio,
     ...article6Parking(lot_sqft, parking_exempt),
   });
   const gross_residential_sqft = env.residential_sqft;
@@ -128,7 +114,7 @@ function farPathwayHard(
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +
@@ -247,9 +233,7 @@ function farPathwayRental(
     affordable_rent * afd_rent_units * 12 + market_rent * mkt_rent_units * 12;
 
   const parking_income = calcParkingIncome(parking_stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
 
   const pgi = pri + parking_income + admin_income;
   const vacancy_loss = pgi * VACANCY.rental;
@@ -275,7 +259,8 @@ function farPathwayRental(
 // always 0 (see farPathwayHard), so gross_sales never moves off the zero
 // `sale` constant each entry point sets directly. Kept as-is, unmodified,
 // since reconciling that is a product decision, not part of this refactor.
-function farPathwaySale(
+// Exported (not re-exported from the package) so noUnusedLocals allows it.
+export function farPathwaySale(
   afd_sale_units: number,
   mkt_sale_units: number,
   const_months: number,
@@ -378,40 +363,38 @@ export function runFarPathwaySingle(
   sliders: SliderInputs,
   rules: FarPathwayRules
 ): ParcelOutput {
-  const { defaults } = rules;
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? defaults.height_limit;
-  const unit_type = sliders.unit_type ?? "studio50_1br50";
-  const zone_class = sliders.zone_class ?? "AMX-1";
+  const lot_sqft = sliders.lot_sqft ?? rules.lot.lot_sqft;
+  const height_limit = sliders.height_limit ?? rules.lot.height_limit;
+  const unit_type = sliders.unit_type ?? rules.inputs.unit_type;
+  const zone_class = sliders.zone_class ?? rules.lot.zone_class;
   const max_far = sliders.max_far;
   const leaseup_override = sliders.leaseup_months;
-  const equity = sliders.equity ?? defaults.equity;
-  const land_cost = sliders.land_cost ?? defaults.land_cost;
-  const permanent_rate = sliders.permanent_rate ?? defaults.permanent_rate;
-  const hold_years = sliders.hold_years ?? defaults.hold_years;
-  const amort_years = sliders.amort_years ?? HOLD.amort_years;
-  const min_dscr = sliders.min_dscr ?? 1.2;
+  const equity = sliders.equity ?? rules.inputs.equity;
+  const land_cost = sliders.land_cost ?? rules.inputs.land_cost;
+  const permanent_rate = sliders.permanent_rate ?? rules.inputs.permanent_rate;
+  const hold_years = sliders.hold_years ?? rules.inputs.hold_years;
+  const amort_years = sliders.amort_years ?? rules.inputs.amort_years;
+  const min_dscr = sliders.min_dscr ?? rules.inputs.min_dscr;
   // park dedication is only waived under Bill 7 (ROH 43-10.8); every other
   // pathway pays the in-lieu fee unless the caller says otherwise
-  const park = sliders.park ?? "in_lieu";
-  const include_retail = sliders.include_retail ?? false;
-  const retail_rent = sliders.retail_rent ?? 5;
-  const affordable_ami = sliders.affordable_ami ?? "ami_50";
-  const market_ami = sliders.market_ami ?? "ami_120";
+  const park = sliders.park ?? rules.inputs.park;
+  const retail_rent = sliders.retail_rent ?? rules.inputs.retail_rent;
+  const affordable_ami = sliders.affordable_ami ?? rules.inputs.affordable_ami;
+  const market_ami = sliders.market_ami ?? rules.inputs.market_ami;
   const construction_rate =
-    sliders.construction_rate ?? FINANCING.construction_rate;
-  const impact_fee_per_unit = sliders.impact_fee ?? FEES.impact.per_dwelling;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? "market_units";
-  const floor_height = sliders.floor_height ?? defaults.floor_height;
+    sliders.construction_rate ?? rules.inputs.construction_rate;
+  const impact_fee_per_unit = sliders.impact_fee ?? rules.inputs.impact_fee;
+  const waivable_fee_basis = sliders.waivable_fee_basis ?? rules.inputs.waivable_fee_basis;
+  const floor_height = sliders.floor_height ?? rules.inputs.floor_height;
   const permitting_months_val =
-    sliders.permitting_months ?? DEFAULT_PERMITTING_MONTHS;
-  const setback = sliders.setback ?? 10;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? 450;
+    sliders.permitting_months ?? rules.inputs.permitting_months;
+  const setback = sliders.setback ?? rules.inputs.setback;
+  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? rules.inputs.hard_cost_per_sqft;
   // Article 6 minimum unless the lever is set (§ 21-6.20)
   const parking_ratio =
     sliders.parking_ratio ??
     (sliders.parking_exempt ? 0 : legalParkingRatio(unit_type));
-  const retail_share = sliders.retail_share ?? DEFAULT_RETAIL_SHARE;
+  const retail = retailProgram({ ...sliders, zone_class, lot_sqft });
 
   // Step 1: Hard costs
   const hard = farPathwayHard(
@@ -421,11 +404,11 @@ export function runFarPathwaySingle(
     height_limit,
     floor_height,
     unit_type,
-    include_retail,
+    retail,
     setback,
     hard_cost_per_sqft,
     parking_ratio,
-    retail_share,
+    sliders.parking_ratio == null,
     max_far,
     stepBackOf(sliders, zoneStepBack(zone_class)),
     sliders.open_space_bonus ?? 0,
@@ -435,7 +418,7 @@ export function runFarPathwaySingle(
     return zeroOutput("hypothetical", zone_class, lot_sqft, height_limit);
 
   // Construction cost inflation: costs are spent throughout the build, so the average dollar lands at permitting + const/2.
-  const const_months = sliders.const_months || DEFAULT_CONST_MONTHS;
+  const const_months = sliders.const_months || rules.inputs.const_months;
   const cost_inflation_multiplier =
     FINANCING.cost_inflation **
     ((permitting_months_val + const_months / 2) / 12);
@@ -531,7 +514,7 @@ export function runFarPathwaySingle(
 
   // Step 6: Operating expenses
   // market projects, property tax included (DEFAULT_INPUTS)
-  const opex_ratio = sliders.opex_ratio ?? 0.3;
+  const opex_ratio = sliders.opex_ratio ?? rules.inputs.opex_ratio;
   const opex = farPathwayOpex(rev.residential_egi, rev.retail_egi, opex_ratio);
 
   // Step 7: NOI & GDV
@@ -589,8 +572,8 @@ export function runFarPathwaySingle(
     [], // no grants on this pathway
     lot_sqft,
     total_months,
-    sliders.target_return ?? DEFAULT_TARGET_RETURN,
-    sliders.profit_margin ?? DEFAULT_PROFIT_MARGIN
+    sliders.target_return ?? rules.inputs.target_return,
+    sliders.profit_margin ?? rules.inputs.profit_margin
   );
 
   // Step 9: Developer feasibility
@@ -635,7 +618,7 @@ export function runFarPathwaySingle(
 
   const _roc = dev.dev_roc ?? 0;
   const _entry_cap = noi_result.cap_rate;
-  const _target_spread = sliders.target_spread ?? DEFAULT_TARGET_SPREAD;
+  const _target_spread = sliders.target_spread ?? rules.inputs.target_spread;
   const _investment_spread = _roc - _entry_cap;
   const _target_roc = _entry_cap + _target_spread;
 

@@ -185,7 +185,7 @@ At the 45% premium, the pre-construction subsidy is still slightly better than t
 | `prevailing_wage_premium` | 0.45 | Pre-construction only: extra cost of on-site labor at prevailing wages, as a share of that labor |
 | `onsite_labor_share` | 0.25 | On-site labor as a share of hard cost; sets the premium and the cap |
 
-The defaults live in `calc-bill7.ts` and the `PREVAILING_WAGE` and `GRANT` constants in `calc-shared.ts`, not in `DEFAULT_INPUTS`, so a pathway default can't override them.
+The defaults are in `BILL7_DEFAULTS` (`src/defaults.ts`), from the `PREVAILING_WAGE` and `GRANT` constants in `calc-shared.ts`. `grant_amount` is listed as `undefined`: unless set, it follows `grant_type` (`statutoryGrant`).
 
 Outputs (`ParcelOutput`, Bill 7 only):
 

@@ -6,8 +6,26 @@
 // the model: pathway pro formas, inputs/outputs types, defaults, zone helpers
 export * from "./calculations";
 
+// default assumptions, set once (src/defaults.ts): FEASIM_DEFAULTS, then each
+// pathway's overrides; the dashboard reads its slider defaults from these
+export {
+  BILL6_DEFAULTS,
+  BILL7_DEFAULTS,
+  defaultsFor,
+  EXAMPLE_LOTS,
+  FALLBACK_LOTS,
+  FEASIM_DEFAULTS,
+  H201_DEFAULTS,
+  PATHWAY_DEFAULTS,
+  STANDARD_DEFAULTS,
+  statutoryGrant,
+  TOD_DEFAULTS,
+  type DefaultInputs,
+} from "./defaults";
+
 // constants and helpers the gauge and calculator use directly
 export {
+  DEFAULT_CAP_RATE,
   DEFAULT_TARGET_RETURN,
   exitCapRate,
   GRANT,
@@ -24,6 +42,15 @@ export {
   calcFarTod,
   IMX1_PDT_MAX_UNITS,
   lotAfterOpenSpace,
+  openSpaceRatio,
+  OPEN_SPACE_FLOOR_PER_SQFT,
+  zoneHeightCap,
+  MAX_GROUND_LOBBY_SQFT,
+  minNonresidentialSqft,
+  NONRESIDENTIAL_REQUIRED_ZONES,
+  nonresidentialRequired,
+  BMX4_TALL_HEIGHT,
+  BMX4_TALL_MIN_LOT_SQFT,
   OPEN_SPACE_FAR_CEILING,
   openSpaceBonus,
   openSpaceBonusOver,

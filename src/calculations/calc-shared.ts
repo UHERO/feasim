@@ -25,7 +25,7 @@ export const COST_PER_ZONE: Record<string, number> = {
 export const ZONE_GROUPS = {
   lowDensity: ["A-1", "AMX-1", "R-5"],
   // zones permitting ground floor commercial use
-  mixedUse: ["AMX-1", "AMX-2", "AMX-3", "BMX-3", "BMX-4", "ApartMix"],
+  mixedUse: ["AMX-1", "AMX-2", "AMX-3", "B-1", "B-2", "BMX-3", "BMX-4", "ApartMix"],
   // Waikiki Special District: Apartment Precinct and Apartment Mixed Use Subprecinct
   waikiki: ["Apart", "ApartMix"],
 } satisfies Record<string, string[]>;
@@ -50,9 +50,73 @@ export function permitsGroundFloorRetail(zone_class: string): boolean {
 export function commercialFracByZone(zone_class: string): number {
   if (zone_class === "AMX-1") return COMMERCIAL_COVERAGE.commercial1;
   if (zone_class === "AMX-2") return COMMERCIAL_COVERAGE.commercial2;
-  if (["AMX-3", "BMX-3", "BMX-4", "ApartMix"].includes(zone_class))
+  // business districts don't cap commercial floor area; B-1 and B-2 take the
+  // same share as BMX, and the retail share lever governs in practice
+  if (["AMX-3", "B-1", "B-2", "BMX-3", "BMX-4", "ApartMix"].includes(zone_class))
     return COMMERCIAL_COVERAGE.commercial3;
   return 0;
+}
+
+// § 21-5.50-1(c): housing in B-1 and B-2 needs nonresidential space, either
+// (A) "above": all housing on the floors above at least one nonresidential
+// use, with a ground-floor lobby of up to 1,500 sqft; or (B)
+// "min_floor_area": a minimum nonresidential floor area, housing anywhere
+export const NONRESIDENTIAL_REQUIRED_ZONES = ["B-1", "B-2"];
+export const MAX_GROUND_LOBBY_SQFT = 1500;
+export type BusinessHousing = "above" | "min_floor_area";
+
+/** § 21-5.50-1(c)(1)(B): nonresidential floor area a B-1 or B-2 lot must build.
+ *  The law leaves exactly 7 acres undefined; it takes the larger tier. */
+export function minNonresidentialSqft(lot_sqft: number): number {
+  const acres = lot_sqft / 43560;
+  if (acres <= 3) return 0.2 * lot_sqft;
+  return Math.max(acres < 7 ? 10000 : 40000, 0.05 * lot_sqft);
+}
+
+/** whether § 21-5.50-1(c) applies. An approved IPD-T project takes BMX-3 uses,
+ *  which have no such rule (§ 21-9.100-5(d)(1)). */
+export function nonresidentialRequired(
+  zone_class: string,
+  bmx3_uses = false
+): boolean {
+  return NONRESIDENTIAL_REQUIRED_ZONES.includes(zone_class) && !bmx3_uses;
+}
+
+/** Retail inputs to podiumEnvelope: what the Use Mix toggle asks for, and in
+ *  B-1 and B-2 what § 21-5.50-1(c) requires whether or not it is on. */
+export function retailProgram(
+  i: Pick<
+    SliderInputs,
+    | "include_retail"
+    | "retail_share"
+    | "bmx3_uses"
+    | "business_housing"
+  > & {
+    zone_class: string;
+    lot_sqft: number;
+    // the district whose commercial share applies, if not the lot's own
+    use_zone?: string;
+  }
+) {
+  const required = nonresidentialRequired(i.zone_class, i.bmx3_uses);
+  const share = i.retail_share ?? DEFAULT_RETAIL_SHARE;
+  // a 0% share asks for no retail, so only what the law requires is built
+  const on = (i.include_retail ?? false) && share > 0;
+  // "auto" is settled in calcSingle; a pathway run directly takes (A)
+  const by_area = required && i.business_housing === "min_floor_area";
+  const above = required && !by_area;
+  const has_retail = on || required;
+  const zone_cap =
+    commercialFracByZone(i.use_zone ?? i.zone_class) * i.lot_sqft;
+  return {
+    has_retail,
+    retail_cap: has_retail ? zone_cap : 0,
+    // the retail share lever when retail is on. (A) sets no size for its
+    // nonresidential use, so without the lever it takes the default share
+    retail_share: on ? share : above ? DEFAULT_RETAIL_SHARE : 0,
+    retail_min: by_area ? minNonresidentialSqft(i.lot_sqft) : 0,
+    housing_above: above,
+  };
 }
 
 // PARK DEDICATION CONSTANTS
@@ -186,7 +250,18 @@ export const VACANCY = {
 export const INCOME = {
   application_fee: 50,
   lease_renewal: 200,
+  // each year, 30% of units turn over (application fee) and 70% renew
+  turnover_share: 0.3,
+  renewal_share: 0.7,
 };
+
+/** annual admin income: application fees on turnover plus renewal fees */
+export function adminIncome(units: number): number {
+  return (
+    units * INCOME.turnover_share * INCOME.application_fee +
+    units * INCOME.renewal_share * INCOME.lease_renewal
+  );
+}
 
 // operating expense rates
 export const EXPENSES = {
@@ -194,8 +269,6 @@ export const EXPENSES = {
   property_insurance_unit: 1000,
   liability_insurance_unit: 150,
   monitor_unit: 60,
-  // opex as % of EGI, excludes property tax (modeled separately in hold loop)
-  opex_ratio: 0.2,
 };
 
 // timing assumptions
@@ -265,10 +338,13 @@ export const HOLD = {
   annual_rent_growth: 0.04,
   // operating expenses trend on their own series rather than as a fixed share of EGI
   annual_opex_growth: 0.035,
-  // a building's market rents fall behind new buildings' as it ages: 1%/yr
-  // off rent growth is a 1.4-1.5%/yr noi decline (egi is ~1.45x noi), near
-  // bokhari & geltner's 1.38%/yr. affordable rents follow ami, not age
-  age_rent_drag: 0.01,
+  // a building's market rents fall behind new buildings' as it ages: 0.5%/yr
+  // off rent growth is about a 0.7%/yr noi decline (egi is ~1.45x noi), what
+  // bokhari & geltner's land-scarce coastal metros (la, sd, seattle, sf, nyc,
+  // boston) show for new buildings: about 0.8%/yr, 92% of it from income.
+  // their national 1.38%/yr would be a 1% drag. affordable rents follow ami,
+  // not age. The same in every county
+  age_rent_drag: 0.005,
   // 2%/yr is the property-tax escalation
   annual_assessment_growth: 0.02,
   // exit cap widens 7.5 bps per year held, up to 75 bps (cbre's typical
@@ -362,6 +438,10 @@ export const PREVAILING_WAGE = {
   labor_premium: 0.45,
 };
 
+/** Bill 7's height cap, ft, and statutory FAR (ROH Chapter 32). */
+export const BILL7_MAX_HEIGHT = 60;
+export const BILL7_FAR = 4.0;
+
 // post-construction grant for one affordable unit of the given floor area
 export function postGrantPerUnit(unit_sqft: number): number {
   return unit_sqft < GRANT.small_unit_sqft
@@ -379,9 +459,22 @@ export function mixPostGrant(mix_key: string): number {
   );
 }
 
+/** the grant a Bill 7 grant type pays per unit when no amount is set:
+ *  $50,000 pre-construction; post-construction $12,000 per affordable unit,
+ *  or $40/sqft for units under 300 sqft, blended over the unit mix */
+export function statutoryGrant(
+  grant_type?: SliderInputs["grant_type"],
+  unit_type = "studio50_1br50"
+): number {
+  return grant_type === "pre_construct"
+    ? GRANT.pre_construct
+    : mixPostGrant(unit_type);
+}
+
 // parking
 export const PARKING = {
-  // default stalls per dwelling unit (tod fallback)
+  /** @deprecated not read by the model; each pathway's parking default is
+   *  `parking_ratio` in src/defaults.ts (TOD and 201H 0.9) */
   stalls_per_unit: 0.9,
   // gross sqft per stall incl. drive aisles (Ulupono 2020)
   stall_sqft: 330,
@@ -508,7 +601,7 @@ export const BICYCLE_PARKING = {
 /** § 21-6.40(a): the districts that require bicycle parking (apartment,
  *  AMX, business, BMX, resort and Waikiki; not industrial) */
 export function bicycleRequired(zone_class: string): boolean {
-  return !INDUSTRIAL.includes(zone_class);
+  return !INDUSTRIAL_ZONES.includes(zone_class);
 }
 
 /** Table 21-6.3: short- and long-term spaces for the housing and the retail,
@@ -1650,6 +1743,11 @@ export interface SliderInputs {
   leaseup_months?: number;
   min_dscr?: number;
   include_retail?: boolean;
+  // § 21-5.50-1(c), B-1 and B-2: which option the project takes. "auto" (the
+  // default) keeps the better of the two
+  business_housing?: "auto" | BusinessHousing;
+  // an approved IPD-T project, which takes BMX-3 uses (§ 21-9.100-5(d)(1))
+  bmx3_uses?: boolean;
   retail_rent?: number;
   retail_share?: number;
   parking_ratio?: number;
@@ -1661,6 +1759,7 @@ export interface SliderInputs {
   stepback_trigger_ft?: number;
   stepback_above_ft?: number;
   stepback_ft_per_10ft?: number;
+  /** @deprecated not read by the model; the permanent loan rate is `permanent_rate` */
   mortgage?: number;
   park?: "exempt" | "in_lieu";
   permitting_months?: number;
@@ -1687,6 +1786,8 @@ export interface ParcelOutput {
   height_limit: number;
   // open-space FAR bonus taken; 0 when the project does better without it
   open_space_bonus?: number;
+  // B-1 and B-2: the § 21-5.50-1(c) option the project takes
+  business_housing?: BusinessHousing;
   buildable_sqft: number;
   net_residential_sqft: number;
   net_commercial_sqft: number;
@@ -1876,7 +1977,6 @@ export function calcFAR(zone_class: string, lot_sqft: number): number {
     if (lot_sqft < 20000) return 0.00003 * lot_sqft + 1.3;
     return 1.9;
   }
-  if (zone_class === "B-1") return 1.0;
   // Resort, Table 21-3.4
   if (zone_class === "Resort" || zone_class === "ResMix" || zone_class === "ResCom") {
     if (lot_sqft < 10000) return 0.00006 * lot_sqft + 0.4;
@@ -1889,10 +1989,10 @@ export function calcFAR(zone_class: string, lot_sqft: number): number {
   // IMX-1 § 21-3.140-1(c)(1) scales with the use mix; a residential model
   // takes the base rung.
   if (zone_class === "IMX-1") return 1.5;
-  // Table 21-3.4; the open-space bonus (§ 21-3.120-2(c)) is added by each
-  // pathway that allows it (openSpaceBonusOver)
-  if (zone_class === "B-2" || zone_class === "BMX-3") return 2.5;
-  if (zone_class === "BMX-4") return 4.0;
+  // Table 21-3.4 (BUSINESS_FAR, shared with calcFarBill6); the open-space
+  // bonus (§ 21-3.120-2(c)) is added by each pathway that allows it
+  // (openSpaceBonusOver)
+  if (zone_class in BUSINESS_FAR) return BUSINESS_FAR[zone_class];
   return 0;
 }
 
@@ -1939,16 +2039,14 @@ export const OPEN_SPACE_FAR_CEILING: Record<string, number> = {
   "BMX-4": 7.5,
 };
 
-// Table 21-3.3 districts; calcFAR still holds older lot-scaled formulas other
-// pathways depend on, so calcFarBill6 supplies the current flat figures.
-const TABLE_21_3_3 = ["A-1", "AMX-1", "A-2", "AMX-2", "A-3", "AMX-3"];
-
 /**
  * Base FAR by district family: Table 21-3.3 for the apartment districts,
  * calcFAR (Table 21-3.4 and the others) for the rest.
  */
 export function baseFar(zone_class: string, lot_sqft = 0): number {
-  if (TABLE_21_3_3.includes(zone_class)) return calcFarBill6(zone_class);
+  // calcFAR still holds the older lot-scaled formulas other pathways depend
+  // on, so calcFarBill6 supplies Table 21-3.3's current flat figures
+  if (APARTMENT_ZONES.includes(zone_class)) return calcFarBill6(zone_class);
   return calcFAR(zone_class, lot_sqft);
 }
 
@@ -1963,9 +2061,39 @@ export function openSpaceBonusOver(zone_class: string, far: number): number {
   return ceiling == null ? 0 : Math.max(0, ceiling - far);
 }
 
-/** lot left for the building once the bonus's public open space (5:1) is set aside */
-export function lotAfterOpenSpace(lot_sqft: number, bonus = 0): number {
-  return lot_sqft - Math.min(lot_sqft, (bonus * lot_sqft) / 5);
+// floor area earned per sq ft of public open space: 5 in B-2 and BMX-3
+// (§ 21-3.110-1(c)(5), § 21-3.120-2(c)(7)), 10 in BMX-4 (§ 21-3.120-2(c)(8)).
+// Arcades (3:1, 5:1 in BMX-4) are not modeled.
+export const OPEN_SPACE_FLOOR_PER_SQFT: Record<string, number> = {
+  "B-2": 5,
+  "BMX-3": 5,
+  "BMX-4": 10,
+};
+
+/** floor area earned per sq ft of public open space in the district (5 elsewhere) */
+export function openSpaceRatio(zone_class?: string): number {
+  return (zone_class && OPEN_SPACE_FLOOR_PER_SQFT[zone_class]) || 5;
+}
+
+/** lot left for the building once the bonus's public open space is set aside */
+export function lotAfterOpenSpace(lot_sqft: number, bonus = 0, zone_class?: string): number {
+  return lot_sqft - Math.min(lot_sqft, (bonus * lot_sqft) / openSpaceRatio(zone_class));
+}
+
+// § 21-3.120-1(a)(1): BMX-4 above 350 ft needs a project of at least 35,000
+// sq ft (and a major special district permit and 35% public open space, which
+// are not modeled). B-1's 40 ft (Table 21-3.4) is in the parcel data as its
+// zoned height, like every other district's; it is a starting point the Max
+// Height lever can raise, not a cap.
+export const BMX4_TALL_HEIGHT = 350;
+export const BMX4_TALL_MIN_LOT_SQFT = 35000;
+
+/** the zoned height the district's own rules allow on this lot (the starting
+ *  height; levers can still set another) */
+export function zoneHeightCap(zone_class: string, lot_sqft: number, height: number): number {
+  if (zone_class === "BMX-4" && lot_sqft < BMX4_TALL_MIN_LOT_SQFT)
+    return Math.min(height, BMX4_TALL_HEIGHT);
+  return height;
 }
 
 export function calcFarTod(
@@ -2039,7 +2167,7 @@ export function todHeightPdt(
 // that via the BMX-3 use import (§ 21-9.100-5(d)(1)). Under PD-T only IMX-1
 // may have dwellings: up to 10 per zoning lot above the ground floor, with a
 // special district permit (§ 21-9.100-7(c)).
-const INDUSTRIAL = ["I-1", "I-2", "I-3", "IMX-1"];
+export const INDUSTRIAL_ZONES = ["I-1", "I-2", "I-3", "IMX-1"];
 export const IMX1_PDT_MAX_UNITS = 10;
 
 export type ResidentialUse = "permitted" | "discretionary" | "not_permitted";
@@ -2048,7 +2176,7 @@ export function residentialUse(
   zone_class: string,
   regime: "pdt" | "ipdt"
 ): ResidentialUse {
-  if (!INDUSTRIAL.includes(zone_class)) return "permitted";
+  if (!INDUSTRIAL_ZONES.includes(zone_class)) return "permitted";
   if (regime === "ipdt") return "permitted"; // BMX-3 uses imported
   return zone_class === "IMX-1" ? "discretionary" : "not_permitted";
 }
@@ -2153,6 +2281,7 @@ const BUSINESS_FAR: Record<string, number> = {
   "BMX-4": 4.0,
 };
 
+// the apartment and apartment mixed-use districts (Table 21-3.3)
 const APARTMENT_ZONES = ["A-1", "A-2", "A-3", "AMX-1", "AMX-2", "AMX-3"];
 
 // get lot coverage by zone class, tiered max building area
@@ -2339,8 +2468,12 @@ export type StepBack = {
 };
 
 // LUO height setbacks: § 21-3.80-1(c), § 21-3.90-1(c), Ord. 17-55,
-// § 21-3.100-1(c), § 21-9.80-5(c). BMX-4 takes the BMX-3 rule in place of its
-// street-angle plane.
+// § 21-3.100-1(c), § 21-9.80-5(c); B-2 § 21-3.110-1(c)(3), BMX-3
+// § 21-3.120-2(c)(2). BMX-4 has no such step-back: its rule is a 65° plane from
+// the street centerline over at least half the frontage (§ 21-3.120-2(c)(5)),
+// which a tower can meet by its placement, so it is not modeled. B-1 has only
+// transitional setbacks next to residential lots (§ 21-3.110-1(c)(2)), which
+// need the neighbouring zoning and are not modeled.
 const STEPBACK_ABOVE_40 = [
   "A-2",
   "A-3",
@@ -2348,7 +2481,6 @@ const STEPBACK_ABOVE_40 = [
   "AMX-3",
   "B-2",
   "BMX-3",
-  "BMX-4",
   "IMX-1",
 ];
 
@@ -2426,20 +2558,29 @@ function slimFootprint(plates: number[], area: number): number {
   return hi;
 }
 
-// building envelope with surface or podium parking; parking counts toward
-// height, not FAR
-export function podiumEnvelope(i: {
+// one podiumEnvelope layout, with loading and bicycle parking sized for at
+// most `sizing_units` units
+function podiumLayout(i: {
   plates: number[];
   far_cap: number;
   // most ground-floor retail the zone allows (sqft); 0 for none
   retail_cap: number;
   retail_share: number;
+  // nonresidential floor area that must be built (§ 21-5.50-1(c)(1)(B)), on the
+  // ground floor; a ground floor too small for it builds no housing
+  retail_min?: number;
+  // no housing on the ground floor but a lobby (§ 21-5.50-1(c)(1)(A))
+  housing_above?: boolean;
   unit_size: number;
   parking_ratio: number;
   // stalls required per sqft of ground-floor retail (Table 21-6.1); 0 for none
   retail_stalls_per_sqft?: number;
-  // Table 21-6.2 rate when housing and retail share stalls and loading
+  // Table 21-6.2 rate when housing and retail share stalls and loading. It
+  // reduces required stalls only
   joint_use?: number;
+  // parking_ratio is the legal minimum, so its stalls take that rate too; a
+  // ratio the user sets is built as given
+  legal_ratio?: boolean;
   // § 21-6.110: reserve ground for the required loading spaces
   loading?: boolean;
   // § 21-6.40: reserve ground for the required bicycle parking
@@ -2451,21 +2592,35 @@ export function podiumEnvelope(i: {
   max_units?: number;
   // a cap on the unit count; only the floor area those units need is built
   unit_cap?: number;
-}) {
+},
+  // units the loading and bicycle parking are sized for (see podiumEnvelope)
+  sizing_units = Infinity
+) {
   const plates = i.plates;
   const floors = plates.length;
   const ground = plates[0] ?? 0;
   const retail_sqft = Math.max(
     0,
-    Math.min(i.retail_cap, i.retail_share * ground, i.far_cap)
+    Math.min(
+      Math.max(i.retail_cap, i.retail_min ?? 0),
+      Math.max(i.retail_share * ground, i.retail_min ?? 0),
+      i.far_cap,
+      ground
+    )
   );
+  // no housing at all where the required nonresidential space doesn't fit
+  const housing_above = i.housing_above ?? false;
+  const no_housing =
+    retail_sqft < (i.retail_min ?? 0) - 1e-6 ||
+    (housing_above && retail_sqft <= 0);
   const retail_stalls = retail_sqft * (i.retail_stalls_per_sqft ?? 0);
   const parking = i.parking_ratio > 0 || retail_stalls > 0;
-  // housing and retail share the stalls (Table 21-6.2)
+  // housing and retail share the required stalls (Table 21-6.2)
   const joint =
     i.parking_ratio > 0 && retail_stalls > 0 ? (i.joint_use ?? 1) : 1;
+  const housing_joint = i.legal_ratio ? joint : 1;
   const stallsFor = (units: number) =>
-    roundHalfUp(joint * (i.parking_ratio * units + retail_stalls));
+    roundHalfUp(housing_joint * i.parking_ratio * units + joint * retail_stalls);
   // most units whose stalls fit `capacity`; stallsFor rises with units
   const unitsFor = (capacity: number) => {
     if (stallsFor(0) > capacity) return 0;
@@ -2482,6 +2637,16 @@ export function podiumEnvelope(i: {
   };
   const above = new Array<number>(floors + 1).fill(0);
   for (let j = floors - 1; j >= 0; j--) above[j] = above[j + 1] + plates[j];
+  if (no_housing) above.fill(0);
+  // the first storey housing may use, and the ground-floor retail that shares
+  // its storeys
+  const first_housing = housing_above ? Math.min(1, floors) : 0;
+  const beside_retail = housing_above ? 0 : retail_sqft;
+  const housingRoom = () =>
+    Math.max(
+      0,
+      Math.min(i.far_cap - retail_sqft, above[first_housing] - beside_retail)
+    );
   // a unit-count cap limits the floor area, so only those units are built
   if (i.unit_cap != null)
     i = {
@@ -2509,10 +2674,10 @@ export function podiumEnvelope(i: {
   // loading spaces, sized for the most units the envelope holds
   const most_units = Math.min(
     Math.floor(
-      (Math.max(0, Math.min(i.far_cap, above[0]) - retail_sqft) * EFFICIENCY) /
-        i.unit_size
+      (housingRoom() * EFFICIENCY) / i.unit_size
     ),
-    i.max_units ?? Infinity
+    i.max_units ?? Infinity,
+    sizing_units
   );
   const loading_spaces = i.loading
     ? loadingSpaces(most_units, retail_sqft, i.joint_use ?? 1)
@@ -2531,16 +2696,21 @@ export function podiumEnvelope(i: {
   // surface lot first: if every stall fits on the ground plate a slimmer
   // building leaves open, no parking is built into the building
   if (parking) {
-    const residential_sqft = Math.max(
-      0,
-      Math.min(i.far_cap, above[0]) - retail_sqft
-    );
+    const residential_sqft = housingRoom();
     const units = Math.min(
       Math.floor((residential_sqft * EFFICIENCY) / i.unit_size),
       i.max_units ?? Infinity
     );
     const stalls = stallsFor(units);
-    const footprint = slimFootprint(plates, residential_sqft + retail_sqft);
+    // (A) puts the retail and a lobby on the ground floor, the housing above
+    const in_storeys = residential_sqft + beside_retail;
+    const ground_lobby = housing_above
+      ? Math.min(MAX_GROUND_LOBBY_SQFT, Math.max(0, ground - retail_sqft))
+      : 0;
+    const footprint = Math.max(
+      slimFootprint(plates.slice(first_housing), in_storeys),
+      housing_above ? retail_sqft + ground_lobby : 0
+    );
     // the building fronts the street; open ground in the strip stays unpaved
     const open = Math.max(0, ground - Math.max(footprint, front_strip));
     if (
@@ -2550,12 +2720,13 @@ export function podiumEnvelope(i: {
       // the building only slims as far as the lot needs
       const built = Math.max(
         footprint,
-        Math.min(ground - parking_sqft, residential_sqft + retail_sqft)
+        Math.min(ground - parking_sqft, in_storeys)
       );
-      const gross_sqft = residential_sqft + retail_sqft + parking_sqft;
+      const gross_sqft =
+        residential_sqft + retail_sqft + ground_lobby + parking_sqft;
       let living_stories = 0;
       for (
-        let j = 0, filled = 0;
+        let j = first_housing, filled = 0;
         j < floors && filled < residential_sqft - 1e-9;
         j++
       ) {
@@ -2565,7 +2736,7 @@ export function podiumEnvelope(i: {
       return {
         residential_sqft,
         retail_sqft,
-        lobby_sqft: 0,
+        lobby_sqft: ground_lobby,
         units,
         stalls,
         surface_stalls: stalls,
@@ -2575,24 +2746,29 @@ export function podiumEnvelope(i: {
         bicycle_short_term: bicycle.short_term,
         bicycle_long_term: bicycle.long_term,
         podium_levels: 0,
-        built_floors: storeysFor(
-          plates.map((plate) => Math.min(built, plate)),
-          residential_sqft + retail_sqft
-        ),
+        built_floors:
+          first_housing +
+          storeysFor(
+            plates.slice(first_housing).map((plate) => Math.min(built, plate)),
+            in_storeys
+          ),
         parking_sqft,
         parking_cost: parking_sqft * PARKING.surface_cost_per_sqft,
         parking_share: gross_sqft > 0 ? parking_sqft / gross_sqft : 0,
         living_stories,
+        sized_units: most_units,
       };
     }
   }
 
   const firstResidential = (podium_levels: number) =>
-    parking ? Math.min(floors, 1 + podium_levels) : 0;
+    parking ? Math.min(floors, 1 + podium_levels) : first_housing;
   const residentialAt = (podium_levels: number) => {
     const by_height = parking
       ? above[firstResidential(podium_levels)]
-      : above[0] - retail_sqft - loading_sqft;
+      : housing_above
+        ? above[first_housing]
+        : above[0] - retail_sqft - loading_sqft;
     const residential_sqft = Math.max(
       0,
       Math.min(i.far_cap - retail_sqft, by_height)
@@ -2615,7 +2791,11 @@ export function podiumEnvelope(i: {
       ground - retail_sqft - loading_sqft - stalls * PARKING.stall_sqft
     );
   const groundHousing = (stalls: number) =>
-    groundLeft(stalls) >= i.unit_size / EFFICIENCY ? groundLeft(stalls) : 0;
+    !housing_above &&
+    !no_housing &&
+    groundLeft(stalls) >= i.unit_size / EFFICIENCY
+      ? groundLeft(stalls)
+      : 0;
   const fit = (sqft: number) =>
     Math.min(
       Math.floor((sqft * EFFICIENCY) / i.unit_size),
@@ -2688,10 +2868,14 @@ export function podiumEnvelope(i: {
   const podium_sqft = parking
     ? above[Math.min(1, floors)] - above[firstResidential(podium_levels)]
     : 0;
-  // ground floor too small for a unit: lobby, loading, circulation
+  // ground floor too small for a unit: lobby, loading, circulation. Under (A)
+  // the lobby stops at 1,500 sqft and the rest of the ground is left open
   const lobby_sqft =
-    parking && ground_housing === 0
-      ? Math.max(0, ground - retail_sqft - loading_sqft - ground_parking_sqft)
+    housing_above || (parking && ground_housing === 0)
+      ? Math.min(
+          housing_above ? MAX_GROUND_LOBBY_SQFT : Infinity,
+          Math.max(0, ground - retail_sqft - loading_sqft - ground_parking_sqft)
+        )
       : 0;
   const parking_sqft = ground_parking_sqft + podium_sqft + loading_sqft;
   const gross_sqft =
@@ -2713,7 +2897,10 @@ export function podiumEnvelope(i: {
 
   // with parking: the ground floor, the podium, then the housing above them
   const built_floors = !parking
-    ? storeysFor(plates, res.residential_sqft + retail_sqft + loading_sqft)
+    ? housing_above
+      ? first_housing +
+        storeysFor(plates.slice(first_housing), res.residential_sqft)
+      : storeysFor(plates, res.residential_sqft + retail_sqft + loading_sqft)
     : res.units === 0 && retail_sqft === 0
       ? 0
       : 1 +
@@ -2741,7 +2928,38 @@ export function podiumEnvelope(i: {
     parking_cost: parking_sqft * PARKING.cost_per_sqft,
     parking_share: gross_sqft > 0 ? parking_sqft / gross_sqft : 0,
     living_stories,
+    sized_units: most_units,
   };
+}
+
+// building envelope with surface or podium parking; parking counts toward
+// height, not FAR. Loading (§ 21-6.110) and bicycle parking (§ 21-6.40) are
+// sized for the units built, not the most the envelope could hold, so a
+// limit that doesn't bind can't change the building. Takes the smallest
+// sizing that covers the units built, unless sizing for the most builds more.
+export function podiumEnvelope(
+  i: Parameters<typeof podiumLayout>[0]
+): Omit<ReturnType<typeof podiumLayout>, "sized_units"> {
+  const strip = ({ sized_units: _, ...out }: ReturnType<typeof podiumLayout>) => out;
+  const first = podiumLayout(i);
+  if (!(i.loading || i.bicycle) || first.units >= first.sized_units)
+    return strip(first);
+  // units built mostly fall as the sizing rises, so "covers what it builds"
+  // holds from some sizing up: find the smallest. Floors and podium levels
+  // are whole, so the fall isn't strictly monotonic; the comparison below
+  // keeps the result from ever building fewer units than `first`.
+  let best = first;
+  let lo = first.units;
+  let hi = first.sized_units;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const layout = podiumLayout(i, mid);
+    if (layout.units <= mid) {
+      best = layout;
+      hi = mid;
+    } else lo = mid + 1;
+  }
+  return strip(best.units >= first.units ? best : first);
 }
 
 // parking: calculate annual parking income
@@ -3182,8 +3400,8 @@ export function calcPermanentLoan(
   noi: number,
   permanent_rate: number,
   hold_years: number,
-  amort_years: number = HOLD.amort_years,
-  min_dscr: number = 1.2
+  amort_years: number,
+  min_dscr: number
 ): {
   perm_principal: number;
   monthly_pmt: number;

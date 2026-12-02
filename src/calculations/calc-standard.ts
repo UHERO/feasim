@@ -16,29 +16,13 @@
 
 import { calcFAR, lotCoverage, ParcelOutput, SliderInputs } from "./calc-shared";
 import { runFarPathwaySingle } from "./calc-far-pathway";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-
-export const STD_DEFAULT_EQUITY = 0.3;
-export const STD_DEFAULT_HEIGHT_LIMIT = 30;
-export const STD_DEFAULT_FLOOR_HEIGHT = 10;
-export const STD_DEFAULT_LAND_COST = 130;
-export const STD_DEFAULT_PERMANENT_RATE = 0.0675;
-export const STD_DEFAULT_HOLD_YEARS = 10;
+import { STANDARD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 export function calcStandardSingle(sliders: SliderInputs): ParcelOutput {
   return runFarPathwaySingle(sliders, {
     calcFar: calcFAR,
     calcCoverage: lotCoverage,
-    defaults: {
-      equity: STD_DEFAULT_EQUITY,
-      height_limit: STD_DEFAULT_HEIGHT_LIMIT,
-      floor_height: STD_DEFAULT_FLOOR_HEIGHT,
-      land_cost: STD_DEFAULT_LAND_COST,
-      permanent_rate: STD_DEFAULT_PERMANENT_RATE,
-      hold_years: STD_DEFAULT_HOLD_YEARS,
-    },
+    inputs: STANDARD_DEFAULTS,
+    lot: FALLBACK_LOTS.standard,
   });
 }

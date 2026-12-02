@@ -12,7 +12,7 @@ The TOD pathway models housing on parcels near Honolulu rail stations under two 
 | Open-space bonus | IPD-T only; none under PD-T (see Lot coverage and open-space bonus) |
 | Lot coverage | The underlying zone's (see Lot coverage and open-space bonus) |
 | Height | The tier's height (see Tiers and Heights) |
-| Ground-floor retail | The underlying zone's rules; under IPD-T, retail follows BMX-3 uses (§ 21-9.100-5(d)(1)) |
+| Ground-floor retail | The underlying zone's rules; under IPD-T, retail follows BMX-3 uses (§ 21-9.100-5(d)(1)). B-1 and B-2 housing must include some nonresidential space, except with IPD-T approval: see [Nonresidential space in B-1 and B-2](../simulator-logic.md#nonresidential-space-in-b-1-and-b-2--21-550-1c) |
 | Unit cap | 10 units on IMX-1 under PD-T (see Industrial zones) |
 
 ### Regimes
@@ -35,7 +35,7 @@ PD-T has four tiers and IPD-T has two; Base is the default for both. Minor and m
 | PD-T | Base | Underlying zoning, no open-space bonus (§ 21-9.100-8(a)(1)(B)) | Zoned height | Nothing: by right |
 | PD-T | Minor Permit | 3.5 in B-2 and BMX-3; 1.2 × base in apartment, AMX, industrial and IMX-1; base in B-1 and BMX-4 | Base + 60 ft or 2 × base, whichever is less, capped at the parenthetical | Minor special district permit; no minimum lot size |
 | PD-T | Major Permit | Same as Minor (the § 21-9.100-8 table has no major row) | Base + 120 ft or 3 × base, whichever is less, capped at the parenthetical | Major special district permit; no minimum lot size |
-| PD-T | PD-T Approval | 7.0 in B-2 and BMX-3; 2 × base in apartment, AMX, industrial and IMX-1; base in B-1 and BMX-4 | The parenthetical height (§ 21-9.100-10(c)(2)); see Heights where there is none | Council approval of a conceptual plan; 20,000 sq ft minimum |
+| PD-T | PD-T Approval | 7.0 in B-2 and BMX-3; 2 × base in apartment, AMX, industrial and IMX-1; base in B-1 and BMX-4 | The parenthetical height (§ 21-9.100-10(c)(2)); see Heights where there is none | Council approval of a conceptual plan; 20,000 sq ft minimum; entirely in the State urban district |
 | IPD-T | Base | Underlying zoning plus the zone's open-space bonus | Zoned height | Nothing: by right |
 | IPD-T | IPD-T Approval | 2 × underlying FAR, at most 7.5; in B-2, BMX-3, BMX-4 and IMX-1 the FAR doubles after the open-space bonus (§ 21-9.100-5(e)(1)(C)); a station plan's FAR where higher | The station plan's height (or the zoned height if higher); with no plan figure, 2 × zoned height, at most 450 ft | Council approval of a conceptual plan; 20,000 sq ft minimum; entirely in the State urban district |
 
@@ -49,7 +49,7 @@ Every parcel gets one of four statuses at its regime's tier, checked in this ord
 | --- | --- | --- | --- | --- |
 | Not modeled | The parcel data has no height limit | Nothing | Gray | Left out |
 | Not applicable | Housing is not permitted in the zone at this tier (see Industrial zones) | 0 units | Orange | Left out |
-| Ineligible | Outside every TOD boundary; zone not in § 21-9.100-5(b)(5); lot under 20,000 sq ft (except PD-T minor and major permits); or not entirely in the State urban district | The base zoning envelope | Feasibility color | Counted |
+| Ineligible | Outside every TOD boundary; zone not in § 21-9.100-5(b)(5); lot under 20,000 sq ft; or not entirely in the State urban district. The last two don't apply to PD-T minor and major permits. IPD-T industrial lots that fail these are not applicable instead (see Industrial zones) | The base zoning envelope; at most 10 units in IMX-1 under PD-T | Feasibility color | Counted |
 | Eligible | Clears every check | The tier's envelope | Feasibility color | Counted |
 
 Eligible districts (§ 21-9.100-5(b)(5)): A-1, A-2, A-3, AMX-1, AMX-2, AMX-3, B-1, B-2, BMX-3, BMX-4, resort, I-1, I-2, I-3 and IMX-1. The 20,000 sq ft minimum is applied per lot: the model does not combine adjacent lots into one project, which the law allows.
@@ -58,12 +58,16 @@ The Citywide View's selected-parcel card shows the regime ("PD-T" or "IPD-T") in
 
 ### Industrial zones
 
-Housing in an industrial zone needs a TOD permit, and under PD-T only IMX-1 can get one. Table 21-5.1 bars multi-unit dwellings in industrial districts; IPD-T lifts that by allowing BMX-3 uses (§ 21-9.100-5(d)(1)), while PD-T allows up to 10 dwelling units in IMX-1 only (§ 21-9.100-10(g)(2)).
+Housing in an industrial zone needs a TOD permit, and under PD-T only IMX-1 can get one. Table 21-5.1 bars multi-unit dwellings in industrial districts; IPD-T lifts that by allowing BMX-3 uses (§ 21-9.100-5(d)(1)), while PD-T allows up to 10 dwelling units in IMX-1 only (§ 21-9.100-10(g)(2)). An industrial lot outside every TOD district (no `tod_regime`) is not applicable at every tier; no parcel in the data is one.
 
 | Zone | PD-T Base | PD-T Minor, Major, Approval | IPD-T Base | IPD-T Approval |
 | --- | --- | --- | --- | --- |
-| I-1, I-2, I-3 | Not applicable | Not applicable | Not applicable | Eligible (BMX-3 uses) |
-| IMX-1 | Not applicable | Eligible, capped at 10 units | Not applicable | Eligible, no unit cap |
+| I-1, I-2, I-3 | Not applicable | Not applicable | Not applicable | Eligible (BMX-3 uses); not applicable if the lot can't be approved |
+| IMX-1 | Not applicable | Eligible, capped at 10 units | Not applicable | Eligible, no unit cap; not applicable if the lot can't be approved |
+
+An IPD-T industrial lot that can't be approved (under 20,000 sq ft, or not entirely in the State urban district) has no housing at any tier, because without approval its zoning is the underlying industrial zoning. In the Citywide View's parcel set that is 626 of the 1,054 IPD-T industrial parcels, 621 of them under 20,000 sq ft.
+
+The 10-unit cap applies to every PD-T IMX-1 lot above Base, including one that can't get the selected tier's permit, so a higher tier never allows more than a minor permit does. In the Citywide View's parcel set, 26 of the 62 PD-T IMX-1 parcels can't get PD-T Approval: 22 are under 20,000 sq ft and 4 are not entirely in the State urban district.
 
 The IMX-1 cap is passed to the Housing Policy Simulator as `max_units`, which also shrinks the building to the floor area 10 units need. The law places those units above the ground floor; the model does not force a non-residential ground floor. On very large IMX-1 lots (several exceed 400,000 sq ft) the cap makes PD-T projects infeasible.
 
@@ -73,7 +77,9 @@ Underlying FAR: I-1 1.0, I-2 and I-3 2.5, IMX-1 1.5. All 1,158 industrial parcel
 
 PD-T heights come from the TOD zoning map's parenthetical (bonus) height; IPD-T heights come from the station plan where we have its figures, otherwise from doubling. No tier ever drops below the zoned height.
 
-**PD-T parenthetical heights.** 598 parcels carry one (`tod_map_bonus_height`). Minor and major permit heights are capped at it. PD-T Approval reaches it. Where a PD-T parcel has none (82 parcels, mostly in Waipahu), the two tools read the law differently:
+**BMX-4 above 350 ft.** The zoned height starts at 350 ft at most on lots under 35,000 sq ft, as in the other pathways (§ 21-3.120-1(a)(1)). 63 parcels, all IPD-T, are zoned higher; at Base, and where a lot can't be approved, they take 350 ft. IPD-T Approval goes to the station plan's height from there (§ 21-9.100-5(e)(2)), or keeps 350 ft where that is higher: whether § 21-3.120-1 also limits an approved project is not settled, and the model assumes it does not. No result changes at default settings, since FAR stops these buildings first (the tallest is 330 ft).
+
+**PD-T parenthetical heights.** 588 parcels carry one (`tod_map_bonus_height`). Minor and major permit heights are capped at it. PD-T Approval reaches it. Where a PD-T parcel has none (80 parcels, mostly in Waipahu), the two tools read the law differently:
 
 | Tool | PD-T Approval height with no parenthetical | Why |
 | --- | --- | --- |
@@ -140,7 +146,7 @@ Inside a TOD special district, parking and loading stay out of the front 40 ft o
 | § 21-9.100-7(b): AMX ground floor facing those frontages in dwellings or active use | Not modeled; met on the front | Not checked, since there is no key-street data, but met on every lot's front as a side effect: the 40 ft rule keeps parking out of it, and what remains (housing, retail or a residential lobby) all qualify under § 21-9.100(c), which lists lobbies for multi-unit dwellings as active use. Not covered: the side facade of a corner lot facing a key street, which could still get ground-floor stalls |
 | § 21-9.100-7(c): up to 10 dwelling units in IMX-1, above the ground floor | Partly modeled | The 10-unit cap applies; units are not forced above the ground floor |
 
-With no parking the strip changes nothing. With parking added the effect is small: at 1 stall per unit and PD-T Approval, PD-T units fall 0.8% (692,706 to 687,413), and the strip never adds units.
+With no parking the strip changes nothing. With parking added the effect is small: at 1 stall per unit and PD-T Approval, PD-T units fall 0.06% (804,587 to 804,116) with the default unit mix and 0.7% (678,428 to 673,918) with all one-bedroom units, and the strip never adds units.
 
 ## Affordability
 
@@ -232,14 +238,18 @@ The model follows §§ 21-9.100-5, -8 and -10 for FAR, height, eligibility and u
 | Community benefits | Bonuses must be commensurate with benefits (§ 21-9.100-8(a)(1)(E), -5(g)) | Every tier above Base is granted in full and benefits are not priced | Optimistic above Base |
 | IPD-T height at Airport and East Kapolei | Capped at the draft plan's height (§ 21-9.100-5(e)(2)(B)) | 2 × zoned height up to 450 ft; plan figures are only in PDFs | Heights are upper bounds |
 | East Kapolei regime | Still IPD-T until its special district is adopted | Parcels with a parenthetical are PD-T | Anticipates adoption |
+| State urban district | IPD-T projects must be entirely in it (§ 21-9.100-5(b)(4)), and DPP's [PD-T and IPD-T instructions](https://www.honolulu.gov/dpp/wp-content/uploads/sites/56/2025/12/PD-T-and-IPD-T-Instructions-11.25.25.pdf) (November 2025) also require it for PD-T; the special district permits have no such rule (§ 21-9.100-8, Table 21-9.8) | The same. A minor or major permit counts the whole lot, though State land use law can limit housing on the part outside the district | Upper bound for the 19 PD-T lots partly outside it where housing is allowed |
 | Combining lots | Several lots, even across a street, can form one 20,000 sq ft project (§ 21-9.100-5(b)(3), -10(a)(1)) | Each lot stands alone | Small lots understated |
+| B-1 and B-2 under IPD-T Approval | Uses "may be any of those uses permitted in the BMX-3" district (§ 21-9.100-5(d)(1)) | Exempt from § 21-5.50-1(c)'s nonresidential space: 30 of the 58 IPD-T B-1 and B-2 lots. The other 28 can't be approved and are not exempt | A reading of the text, not confirmed with DPP |
 | IMX-1 under PD-T | Up to 10 units above the ground floor | 10-unit cap; ground floor not forced non-residential | Slightly optimistic |
 | BMX-4 under IPD-T Approval | Doubling after the bonus would give 15.0; (A) caps FAR at 7.5 | Capped at 7.5 | A reading of open text |
 | PD-T Approval without a parenthetical | Height may not exceed the parenthetical (§ 21-9.100-10(c)(2)) | Citywide View keeps the zoned height; Project View uses the major permit height | Project View optimistic |
 | Station precincts | Plans map core and TIZ precincts | Quarter-mile distance proxy | Approximate plan ceilings |
 | IPD-T flexibility | Yards, building area, open space and landscaping set by the conceptual plan; arcade bonus; public housing at 7.5 FAR and 400 ft | Underlying standards; not modeled | Conservative |
 | Affordable housing (Ch. 29) | Applies to for-sale projects of 10 or more units | Not applied: the model is rental only | None |
-| Lot size | HHDB land area | GIS polygon area for the 1,170 industrial parcels | Small, near the 20,000 sq ft cutoff |
+| Lot size | HHDB land area | GIS polygon area for the 1,158 industrial parcels | Small, near the 20,000 sq ft cutoff |
+| Yards (planned for a later version) | Table 21-3.4 yards by district for multifamily dwellings: B-1 and BMX-3 10 ft front and 10 ft side and rear; B-2 5 ft front and 10 ft side and rear; BMX-4 5 ft front and 0 side and rear | The one Setbacks value (default 10 ft) for every yard in every zone | Conservative in B-2 and much too strict in BMX-4 (see [Business districts](../simulator-logic.md#business-districts-table-21-34)) |
+| Business-district rules not modeled | BMX-4's 65° street-centerline plane (deliberately left out); transitional height setbacks next to residential, apartment or resort lots; arcade bonuses; BMX-4 above 350 ft needing a major permit and 35% public open space; the 5 ft front yard for structures up to 12 ft | Not modeled (see [Business districts](../simulator-logic.md#business-districts-table-21-34)) | Mostly optimistic |
 
 ## Sources
 

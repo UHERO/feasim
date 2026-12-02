@@ -24,29 +24,21 @@ import {
   calcSoftCosts,
   COMMERCIAL_COVERAGE,
   commercialFracByZone,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_RETAIL_SHARE,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   equityFirstDraws,
   excavationDepthByZone,
   FINANCING,
   floorPlates,
-  GRANT,
   HOLD,
-  PREVAILING_WAGE,
-  INCOME,
+  adminIncome,
   mixFixtureUnits,
-  mixPostGrant,
+  statutoryGrant,
   mixRentByAmi,
   mixUnitSize,
   ParcelOutput,
-  DEFAULT_PERMITTING_MONTHS,
   podiumEnvelope,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   sizeConstructionLoan,
@@ -59,71 +51,55 @@ import {
   holdEgi,
   sellingCosts,
 } from "./calc-shared";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-export const DEFAULT_RETAIL_RENT = 3;
-export const DEFAULT_HEIGHT_LIMIT = 30;
-export const DEFAULT_PERMANENT_RATE = 0.07;
-export const DEFAULT_HOLD_YEARS = 10;
-export const DEFAULT_LAND_COST = 130;
-export const DEFAULT_GRANT_TYPE = "post_construct" as
-  "none" | "pre_construct" | "post_construct";
-export const DEFAULT_INCLUDE_RETAIL = false;
-export const DEFAULT_AFFORDABLE_AMI = "ami_80";
-export const DEFAULT_MARKET_AMI = "ami_100";
+import { BILL7_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 // =========================================================
 // MAIN ENTRY: calcBill7Single
 // =========================================================
 
 export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? DEFAULT_HEIGHT_LIMIT;
-  const unit_type = sliders.unit_type ?? "studio50_1br50";
-  const equity = sliders.equity ?? 0.3;
-  const land_cost = sliders.land_cost ?? DEFAULT_LAND_COST;
+  const lot_sqft = sliders.lot_sqft ?? FALLBACK_LOTS.bill7.lot_sqft;
+  const height_limit = sliders.height_limit ?? FALLBACK_LOTS.bill7.height_limit;
+  const unit_type = sliders.unit_type ?? BILL7_DEFAULTS.unit_type;
+  const equity = sliders.equity ?? BILL7_DEFAULTS.equity;
+  const land_cost = sliders.land_cost ?? BILL7_DEFAULTS.land_cost;
   const leaseup_override = sliders.leaseup_months;
-  const permanent_rate = sliders.permanent_rate ?? DEFAULT_PERMANENT_RATE;
-  const hold_years = sliders.hold_years ?? DEFAULT_HOLD_YEARS;
-  const amort_years = sliders.amort_years ?? HOLD.amort_years;
-  const min_dscr = sliders.min_dscr ?? 1.15;
+  const permanent_rate = sliders.permanent_rate ?? BILL7_DEFAULTS.permanent_rate;
+  const hold_years = sliders.hold_years ?? BILL7_DEFAULTS.hold_years;
+  const amort_years = sliders.amort_years ?? BILL7_DEFAULTS.amort_years;
+  const min_dscr = sliders.min_dscr ?? BILL7_DEFAULTS.min_dscr;
   // GET-exempt affordable rental
-  const opex_ratio = sliders.opex_ratio ?? 0.19;
-  const grant_type = sliders.grant_type ?? DEFAULT_GRANT_TYPE;
+  const opex_ratio = sliders.opex_ratio ?? BILL7_DEFAULTS.opex_ratio;
+  const grant_type = sliders.grant_type ?? BILL7_DEFAULTS.grant_type;
   // per affordable unit; post-construction pays $40/sqft below 300 sqft
   const grant_amount =
-    sliders.grant_amount ??
-    (grant_type === "pre_construct"
-      ? GRANT.pre_construct
-      : mixPostGrant(unit_type));
-  const include_retail = sliders.include_retail ?? false;
-  const retail_rent = sliders.retail_rent ?? 3;
-  const affordable_ami = sliders.affordable_ami ?? DEFAULT_AFFORDABLE_AMI;
-  const market_ami = sliders.market_ami ?? DEFAULT_MARKET_AMI;
+    sliders.grant_amount ?? statutoryGrant(grant_type, unit_type);
+  const include_retail = sliders.include_retail ?? BILL7_DEFAULTS.include_retail;
+  const retail_rent = sliders.retail_rent ?? BILL7_DEFAULTS.retail_rent;
+  const affordable_ami = sliders.affordable_ami ?? BILL7_DEFAULTS.affordable_ami;
+  const market_ami = sliders.market_ami ?? BILL7_DEFAULTS.market_ami;
   const construction_rate =
-    sliders.construction_rate ?? FINANCING.construction_rate;
+    sliders.construction_rate ?? BILL7_DEFAULTS.construction_rate;
   // bill 7 applies in A, AMX, BMX and waikiki districts; excavation follows
   // the zone, or the height without one
   const has_zone = sliders.zone_class != null;
   const zone_class =
     sliders.zone_class ?? (height_limit <= 30 ? "low_rise" : "mid_rise");
   const permitting_months_val =
-    sliders.permitting_months ?? DEFAULT_PERMITTING_MONTHS;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? 450;
+    sliders.permitting_months ?? BILL7_DEFAULTS.permitting_months;
+  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? BILL7_DEFAULTS.hard_cost_per_sqft;
   // Bill 7 projects are exempt from off-street parking (ROH 32-2.3)
-  const parking_ratio = sliders.parking_ratio ?? 0.35;
-  const retail_share = sliders.retail_share ?? DEFAULT_RETAIL_SHARE;
-  const setback = sliders.setback ?? 10;
-  const building_area_per_unit = sliders.building_area_per_unit ?? 800;
-  const max_far = sliders.max_far ?? 4.0;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? "none";
+  const parking_ratio = sliders.parking_ratio ?? BILL7_DEFAULTS.parking_ratio;
+  const retail_share = sliders.retail_share ?? BILL7_DEFAULTS.retail_share;
+  const setback = sliders.setback ?? BILL7_DEFAULTS.setback;
+  const building_area_per_unit = sliders.building_area_per_unit ?? BILL7_DEFAULTS.building_area_per_unit;
+  const max_far = sliders.max_far ?? FALLBACK_LOTS.bill7.max_far;
+  const waivable_fee_basis = sliders.waivable_fee_basis ?? BILL7_DEFAULTS.waivable_fee_basis;
   // bill 7 waives park dedication (roh 43-10.8), so exempt costs nothing.
   // in_lieu charges market units, as in every pathway
   const park = sliders.park === "in_lieu" ? "in_lieu" : "none";
   // bill 7's own 80% lot-coverage cap (ROH Chp 32); overridable for testing
-  const coverage = sliders.coverage ?? 0.8;
+  const coverage = sliders.coverage ?? BILL7_DEFAULTS.coverage;
 
   // =========================================================
   // Step 1: Hard costs
@@ -173,7 +149,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +
@@ -196,7 +172,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const hard_cost_base = building_cost + parking_cost;
 
   // Resolve construction months early so cost inflation can use it.
-  const const_months_val = sliders.const_months || DEFAULT_CONST_MONTHS;
+  const const_months_val = sliders.const_months || BILL7_DEFAULTS.const_months;
   // Construction cost inflation: costs are spent throughout the build, so the average dollar lands at permitting + const/2.
   const cost_inflation_multiplier =
     FINANCING.cost_inflation **
@@ -210,10 +186,10 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const is_pre = grant_type === "pre_construct";
   // prevailing wage premium on on-site labor, pre-construction only
   const pw_premium = is_pre
-    ? (sliders.prevailing_wage_premium ?? PREVAILING_WAGE.labor_premium)
+    ? (sliders.prevailing_wage_premium ?? BILL7_DEFAULTS.prevailing_wage_premium)
     : 0;
   const onsite_labor =
-    (sliders.onsite_labor_share ?? PREVAILING_WAGE.onsite_labor_share) *
+    (sliders.onsite_labor_share ?? BILL7_DEFAULTS.onsite_labor_share) *
     open_shop_hard_cost;
   const pw_premium_cost = onsite_labor * pw_premium;
   const hard_cost = open_shop_hard_cost + pw_premium_cost;
@@ -346,9 +322,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
 
   // Trey said to implement car parking for now (7/20/26)
   const parking_income = calcParkingIncome(env.stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
   const pgi = pri + parking_income + admin_income;
   const vacancy_loss = pgi * VACANCY.rental;
   const residential_egi = pgi - vacancy_loss;
@@ -434,10 +408,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   );
   const {
     equity_amount,
-    loan_principal,
-    loan_fee,
     predev,
-    const_int,
     leaseup,
     total_financing_cost,
   } = sizing.dscr_binds
@@ -447,7 +418,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   // =========================================================
   // Step 7: Developer RLV
   // =========================================================
-  const target_return = sliders.target_return ?? DEFAULT_TARGET_RETURN;
+  const target_return = sliders.target_return ?? BILL7_DEFAULTS.target_return;
 
   const rlv = calcDevRLV(
     gdv,
@@ -457,7 +428,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     lot_sqft,
     total_months,
     target_return,
-    sliders.profit_margin ?? DEFAULT_PROFIT_MARGIN
+    sliders.profit_margin ?? BILL7_DEFAULTS.profit_margin
   );
   // =========================================================
   // Step 8: Developer Feasibility
@@ -665,7 +636,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   // calculate ROC and target spread for output with user inputs
   const _roc = dev.dev_roc ?? 0;
   const _entry_cap = cap_rate;
-  const _target_spread = sliders.target_spread ?? DEFAULT_TARGET_SPREAD;
+  const _target_spread = sliders.target_spread ?? BILL7_DEFAULTS.target_spread;
   const _investment_spread = _roc - _entry_cap;
   const _target_roc = _entry_cap + _target_spread;
 

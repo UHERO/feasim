@@ -2,10 +2,6 @@
 // assumptions, turned into model inputs.
 
 import {
-  BILL6_DEFAULT_HEIGHT_LIMIT,
-  DEFAULT_HEIGHT_LIMIT as BILL7_DEFAULT_HEIGHT_LIMIT,
-  H201_DEFAULT_HEIGHT_LIMIT,
-  STD_DEFAULT_HEIGHT_LIMIT,
   calcSingle,
   type ParcelOutput,
   type ProgramId,
@@ -21,6 +17,12 @@ import {
   PDT_FRONT_NO_PARKING_FT,
   openSpaceBonus,
   openSpaceBonusOver,
+  openSpaceRatio,
+  zoneHeightCap,
+  NONRESIDENTIAL_REQUIRED_ZONES,
+  INDUSTRIAL_ZONES,
+  BILL7_FAR,
+  BILL7_MAX_HEIGHT,
   residentialUse,
   todHeightLimit,
   todHeightPdt,
@@ -28,10 +30,10 @@ import {
   TOD_ELIGIBLE_DISTRICTS,
   TOD_MIN_LOT_SQFT,
 } from "./calculations/calc-shared";
+import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
 
-/** Bill 7's height cap, ft, and statutory FAR. */
-export const BILL7_MAX_HEIGHT = 60;
-export const BILL7_FAR = 4.0;
+// Bill 7's height cap and statutory FAR, defined in calc-shared.ts
+export { BILL7_FAR, BILL7_MAX_HEIGHT };
 
 /** A real parcel's physical envelope. */
 export interface Parcel {
@@ -80,6 +82,9 @@ export interface Envelope {
   open_space_bonus?: number;
   /** FAR without that bonus, where it isn't max_far - open_space_bonus */
   far_without_bonus?: number;
+  /** B-1 and B-2 with IPD-T approval: BMX-3 uses, so § 21-5.50-1(c)'s
+   *  nonresidential space isn't required (§ 21-9.100-5(d)(1)) */
+  bmx3_uses?: boolean;
   /** PD-T: no ground-floor parking within this distance of the front, ft */
   front_no_parking_ft?: number;
 }
@@ -98,8 +103,6 @@ export interface TodEnvelopeOpts {
   generous_height?: boolean;
 }
 
-const INDUSTRIAL_ZONES = ["I-1", "I-2", "I-3", "IMX-1"];
-
 /** null when the parcel clears every § 21-9.100-5(b) gate */
 export function todIneligibleReason(parcel: Parcel): string | null {
   if (!parcel.tod_regime) return "outside every TOD special district boundary";
@@ -117,17 +120,24 @@ export function todNotApplicableReason(
   parcel: Parcel,
   tier: TodTier
 ): string | null {
-  if (!parcel.tod_regime || !INDUSTRIAL_ZONES.includes(parcel.zone_class))
-    return null;
+  if (!INDUSTRIAL_ZONES.includes(parcel.zone_class)) return null;
+  // outside the TOD districts nothing lifts Table 21-5.1's bar on housing
+  if (!parcel.tod_regime)
+    return `multi-unit dwelling is not permitted in ${parcel.zone_class} (Table 21-5.1)`;
   if (residentialUse(parcel.zone_class, parcel.tod_regime) === "not_permitted")
     return `multi-unit dwelling is not permitted in ${parcel.zone_class} under PD-T`;
-  // IPD-T has no special district permits: anything short of approval is base
-  if (parcel.tod_regime === "pdt" ? tier !== "base" : tier === "with_benefits")
-    return null;
   // Table 21-9.8: housing in IMX-1 needs a minor special district permit
   if (parcel.tod_regime === "pdt")
-    return "IMX-1: housing needs a minor special district permit (Table 21-9.8)";
-  return `housing in ${parcel.zone_class} needs IPD-T approval`;
+    return tier !== "base"
+      ? null
+      : "IMX-1: housing needs a minor special district permit (Table 21-9.8)";
+  // IPD-T has no special district permits: anything short of approval is base,
+  // and base bars housing (Table 21-5.1). A lot that can't be approved (under
+  // 20,000 sq ft, or not entirely urban) is base at every tier
+  const needs = `housing in ${parcel.zone_class} needs IPD-T approval`;
+  if (tier !== "with_benefits") return needs;
+  const ineligible = todIneligibleReason(parcel);
+  return ineligible ? `${needs}: ${ineligible}` : null;
 }
 
 function todEnvelope(
@@ -147,7 +157,14 @@ function todTierEnvelope(
   opts: TodEnvelopeOpts = {}
 ): Envelope {
   const tier = opts.tier ?? "base";
-  const base_height = parcel.height;
+  // the zoned height, less what the district's own rules don't allow on this
+  // lot (BMX-4 above 350 ft), as in the other pathways. IPD-T approval sets its
+  // own height from there (§ 21-9.100-5(e)(2))
+  const base_height = zoneHeightCap(
+    parcel.zone_class,
+    parcel.lot_sqft,
+    parcel.height
+  );
 
   if (!(base_height > 0)) {
     return {
@@ -173,15 +190,24 @@ function todTierEnvelope(
     };
   }
 
-  // § 21-9.100-10(a)(1): the 20,000 sqft minimum is for PD-T approval; minor
-  // and major special district permits have none
+  // § 21-9.100-10(a)(1): the 20,000 sqft minimum is for PD-T approval, as is
+  // the state urban district (DPP's PD-T instructions); minor and major special
+  // district permits have neither (§ 21-9.100-8, Table 21-9.8)
   const sd_permit =
     parcel.tod_regime === "pdt" && (tier === "minor_sd" || tier === "major_sd");
   const reason = todIneligibleReason(
     sd_permit
-      ? { ...parcel, lot_sqft: Math.max(parcel.lot_sqft, TOD_MIN_LOT_SQFT) }
+      ? {
+          ...parcel,
+          lot_sqft: Math.max(parcel.lot_sqft, TOD_MIN_LOT_SQFT),
+          slu_urban: true,
+        }
       : parcel
   );
+  // § 21-9.100-7(c): IMX-1 housing under PD-T is limited to 10 units whether
+  // or not the lot can get the tier's permit
+  const pdt_imx1 =
+    parcel.tod_regime === "pdt" && parcel.zone_class === "IMX-1";
   if (reason) {
     return {
       height_limit: base_height,
@@ -189,13 +215,15 @@ function todTierEnvelope(
       far_source: "base",
       height_source: "base",
       status: "ineligible",
-      status_reason: reason,
+      status_reason: pdt_imx1
+        ? `${reason}; IMX-1 housing is limited to ${IMX1_PDT_MAX_UNITS} units`
+        : reason,
+      ...(pdt_imx1 && { max_units: IMX1_PDT_MAX_UNITS }),
     };
   }
 
   if (parcel.tod_regime === "pdt") {
     const map_bonus = opts.map_bonus_height ?? parcel.tod_map_bonus_height;
-    const imx1 = parcel.zone_class === "IMX-1";
     // by right: the underlying zoning, with no open-space bonus inside a TOD
     // special district (§ 21-9.100-8(a)(1)(B))
     if (tier === "base") {
@@ -227,7 +255,7 @@ function todTierEnvelope(
             : "pdt_map_bonus",
       status: "eligible",
       // § 21-9.100-7(c)
-      ...(imx1 && {
+      ...(pdt_imx1 && {
         max_units: IMX1_PDT_MAX_UNITS,
         status_reason: `IMX-1 under PD-T: up to ${IMX1_PDT_MAX_UNITS} units above the ground floor, with a special district permit`,
       }),
@@ -282,16 +310,15 @@ function todTierEnvelope(
       plan_far != null
         ? undefined
         : calcFarTod(parcel.zone_class, parcel.lot_sqft, 0),
+    ...(NONRESIDENTIAL_REQUIRED_ZONES.includes(parcel.zone_class) && {
+      bmx3_uses: true,
+    }),
   };
 }
 
 // height used when a parcel has no recorded height (not TOD: see todEnvelope)
-const DEFAULT_HEIGHT: Record<Exclude<ProgramId, "tod">, number> = {
-  bill6: BILL6_DEFAULT_HEIGHT_LIMIT,
-  bill7: BILL7_DEFAULT_HEIGHT_LIMIT,
-  standard: STD_DEFAULT_HEIGHT_LIMIT,
-  h201: H201_DEFAULT_HEIGHT_LIMIT,
-};
+const DEFAULT_HEIGHT = (program: Exclude<ProgramId, "tod">): number =>
+  FALLBACK_LOTS[program].height_limit;
 
 /** A pathway's height limit and FAR for a parcel. `opts` is TOD only. */
 export function pathwayEnvelope(
@@ -300,7 +327,13 @@ export function pathwayEnvelope(
   opts: TodEnvelopeOpts = {}
 ): Envelope {
   if (program === "tod") return todEnvelope(parcel, opts);
-  const height = parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT[program];
+  // the district's own height rules over the map's (BMX-4 above 350 ft only
+  // on 35,000 sq ft lots); a starting height, which height_limit can override
+  const height = zoneHeightCap(
+    parcel.zone_class,
+    parcel.lot_sqft,
+    parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT(program)
+  );
   switch (program) {
     // 201H builds on current zoning, so it takes the Ord. 26-7 FAR too
     case "bill6":
@@ -341,90 +374,12 @@ export function todOpenSpaceCostSqft(
   opts: TodEnvelopeOpts | number = {}
 ): number {
   const o = typeof opts === "number" ? { density_bonus: opts } : opts;
-  return ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) / 5;
+  return ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) / openSpaceRatio(parcel.zone_class);
 }
 
-/** Each pathway's default assumptions, all but the parcel's envelope. With no
- *  `cap_rate` the model uses its flat 5.1%. */
-export const DEFAULT_INPUTS: Record<ProgramId, SliderInputs> = (() => {
-  const standard: SliderInputs = {
-    program: "standard",
-    unit_type: "studio50_1br50",
-    affordable_ami: "ami_80",
-    market_ami: "ami_120",
-    include_retail: false,
-    retail_rent: 5,
-    retail_share: 0.1,
-    hard_cost_per_sqft: 450,
-    land_cost: 130,
-    opex_ratio: 0.3,
-    waivable_fee_basis: "market_units",
-    park: "in_lieu",
-    setback: 10,
-    // set on exempt parcels too; left unset, the model applies the Article 6 minimum
-    parking_ratio: 0.95,
-    permitting_months: 18,
-    const_months: 12,
-    leaseup_months: 9,
-    equity: 0.3,
-    permanent_rate: 0.0675,
-    hold_years: 8,
-    amort_years: 30,
-    min_dscr: 1.2,
-    target_return: 0.115,
-    // 100% rental; for-sale is deferred to Chapter 29
-    rental_split: 1,
-    sale_split: 0,
-  };
-  return {
-    standard,
-    bill6: { ...standard, program: "bill6" },
-    // stalled (hawaii appleseed 2025): discretionary rentals average 0.90
-    tod: { ...standard, program: "tod", floor_height: 10, parking_ratio: 0.9 },
-    h201: {
-      ...standard,
-      program: "h201",
-      affordable_ami: "ami_80",
-      market_ami: "ami_120",
-      affordability: 0.51,
-      // GET-exempt, so opex matches Bill 7
-      opex_ratio: 0.19,
-      // stalled (hawaii appleseed 2025): discretionary rentals average 0.90
-      parking_ratio: 0.9,
-    },
-    bill7: {
-      program: "bill7",
-      unit_type: "studio50_1br50",
-      affordable_ami: "ami_80",
-      market_ami: "ami_100",
-      include_retail: false,
-      retail_rent: 3,
-      retail_share: 0.1,
-      building_area_per_unit: 800,
-      // no grant_amount: the model takes it from grant_type (GRANT), so a
-      // pre-construction run gets $50,000 rather than the post-construction $12,000
-      grant_type: "post_construct",
-      hard_cost_per_sqft: 450,
-      land_cost: 130,
-      opex_ratio: 0.19,
-      // fees and park dedication waived (ROH 43-10.8)
-      waivable_fee_basis: "none",
-      park: "exempt",
-      setback: 10,
-      // stalled: bill 7 rentals average 0.27; 0.35 also from developer interviews
-      parking_ratio: 0.35,
-      permitting_months: 18,
-      const_months: 12,
-      leaseup_months: 9,
-      equity: 0.3,
-      permanent_rate: 0.07,
-      hold_years: 10,
-      amort_years: 30,
-      min_dscr: 1.15,
-      target_return: 0.115,
-    },
-  };
-})();
+/** Each pathway's default assumptions, all but the parcel's envelope (see
+ *  src/defaults.ts, where they are set). */
+export const DEFAULT_INPUTS: Record<ProgramId, SliderInputs> = PATHWAY_DEFAULTS;
 
 /**
  * Model inputs for a parcel: pathway defaults, then `levers` (undefined = not
@@ -458,6 +413,7 @@ export function parcelInputs(
     if (set.max_far == null)
       inputs.far_without_bonus = envelope.far_without_bonus;
     inputs.front_no_parking_ft = envelope.front_no_parking_ft;
+    if (envelope.bmx3_uses) inputs.bmx3_uses = true;
   } else if (envelope.open_space_bonus !== undefined) {
     inputs.open_space_bonus = envelope.open_space_bonus;
   }

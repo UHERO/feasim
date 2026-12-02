@@ -22,19 +22,12 @@ import {
   calcPredevEquity,
   calcPropertyTax,
   calcSoftCosts,
-  commercialFracByZone,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_RETAIL_SHARE,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   excavationDepthByZone,
-  FEES,
   FINANCING,
   floorPlates,
-  HOLD,
-  INCOME,
+  adminIncome,
   legalParkingRatio,
   lotAfterOpenSpace,
   lotCoverageBill6,
@@ -42,10 +35,9 @@ import {
   mixRentByAmi,
   mixUnitSize,
   ParcelOutput,
-  PARKING,
   podiumEnvelope,
+  retailProgram,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   runDevFlipStrategy,
@@ -57,22 +49,7 @@ import {
   zeroOutput,
   zoneStepBack,
 } from "./calc-shared";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-export const H201_DEFAULT_HEIGHT_LIMIT = 30;
-export const H201_DEFAULT_ZONE_CLASS = "A-2";
-export const H201_DEFAULT_SALE_SPLIT = 0.4;
-export const H201_DEFAULT_AFFORDABILITY = 0.51;
-export const H201_DEFAULT_EQUITY = 0.3;
-export const H201_DEFAULT_LAND_COST = 130;
-export const H201_DEFAULT_PERMITTING_MO = 18;
-export const H201_DEFAULT_PERMANENT_RATE = 0.0675;
-export const H201_DEFAULT_HOLD_YEARS = 10;
-export const H201_DEFAULT_RETAIL_RENT = 5;
-export const H201_DEFAULT_AFFORDABLE_AMI = "ami_80";
-export const H201_DEFAULT_MARKET_AMI = "ami_120";
+import { H201_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 // 201H regulatory floors
 const H201_MIN_AFD_FRAC = 0.5;
@@ -81,44 +58,40 @@ const H201_MIN_AFD_FRAC = 0.5;
 // MAIN ENTRY: calcH201Single
 // =========================================================
 export function calcH201Single(sliders: SliderInputs): ParcelOutput {
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? H201_DEFAULT_HEIGHT_LIMIT;
-  const zone_class = sliders.zone_class ?? H201_DEFAULT_ZONE_CLASS;
-  const unit_type = sliders.unit_type ?? "studio50_1br50";
-  const rental_split = 1;
-  const sale_split = 0;
+  const lot_sqft = sliders.lot_sqft ?? FALLBACK_LOTS.h201.lot_sqft;
+  const height_limit = sliders.height_limit ?? FALLBACK_LOTS.h201.height_limit;
+  const zone_class = sliders.zone_class ?? FALLBACK_LOTS.h201.zone_class;
+  const unit_type = sliders.unit_type ?? H201_DEFAULTS.unit_type;
   const leaseup_override = sliders.leaseup_months;
-  const affordability = sliders.affordability ?? H201_DEFAULT_AFFORDABILITY;
-  const equity = sliders.equity ?? H201_DEFAULT_EQUITY;
-  const land_cost = sliders.land_cost ?? H201_DEFAULT_LAND_COST;
-  const permanent_rate = sliders.permanent_rate ?? H201_DEFAULT_PERMANENT_RATE;
-  const hold_years = sliders.hold_years ?? H201_DEFAULT_HOLD_YEARS;
-  const amort_years = sliders.amort_years ?? HOLD.amort_years;
-  const min_dscr = sliders.min_dscr ?? 1.2;
-  const include_retail = sliders.include_retail ?? false;
-  const retail_rent = sliders.retail_rent ?? H201_DEFAULT_RETAIL_RENT;
-  const affordable_ami = sliders.affordable_ami ?? H201_DEFAULT_AFFORDABLE_AMI;
-  const market_ami = sliders.market_ami ?? H201_DEFAULT_MARKET_AMI;
+  const affordability = sliders.affordability ?? H201_DEFAULTS.affordability;
+  const equity = sliders.equity ?? H201_DEFAULTS.equity;
+  const land_cost = sliders.land_cost ?? H201_DEFAULTS.land_cost;
+  const permanent_rate = sliders.permanent_rate ?? H201_DEFAULTS.permanent_rate;
+  const hold_years = sliders.hold_years ?? H201_DEFAULTS.hold_years;
+  const amort_years = sliders.amort_years ?? H201_DEFAULTS.amort_years;
+  const min_dscr = sliders.min_dscr ?? H201_DEFAULTS.min_dscr;
+  const retail_rent = sliders.retail_rent ?? H201_DEFAULTS.retail_rent;
+  const affordable_ami = sliders.affordable_ami ?? H201_DEFAULTS.affordable_ami;
+  const market_ami = sliders.market_ami ?? H201_DEFAULTS.market_ami;
   // park dedication is only waived under Bill 7 (ROH 43-10.8); every other
   // pathway pays the in-lieu fee unless the caller says otherwise
-  const park = sliders.park ?? "in_lieu";
+  const park = sliders.park ?? H201_DEFAULTS.park;
   // GET-exempt, so opex matches Bill 7
-  const opex_ratio = sliders.opex_ratio ?? 0.19;
+  const opex_ratio = sliders.opex_ratio ?? H201_DEFAULTS.opex_ratio;
   const construction_rate =
-    sliders.construction_rate ?? FINANCING.construction_rate;
+    sliders.construction_rate ?? H201_DEFAULTS.construction_rate;
   const permitting_months =
-    sliders.permitting_months ?? H201_DEFAULT_PERMITTING_MO;
-  const impact_fee_per_unit = sliders.impact_fee ?? 0;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? "market_units";
-  const const_months = sliders.const_months || DEFAULT_CONST_MONTHS;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? 450;
+    sliders.permitting_months ?? H201_DEFAULTS.permitting_months;
+  const impact_fee_per_unit = sliders.impact_fee ?? H201_DEFAULTS.impact_fee;
+  const waivable_fee_basis = sliders.waivable_fee_basis ?? H201_DEFAULTS.waivable_fee_basis;
+  const const_months = sliders.const_months || H201_DEFAULTS.const_months;
+  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? H201_DEFAULTS.hard_cost_per_sqft;
   // Article 6 minimum unless the lever is set (§ 21-6.20); no 201H
   // exemption is assumed
   const parking_ratio =
     sliders.parking_ratio ??
     (sliders.parking_exempt ? 0 : legalParkingRatio(unit_type));
-  const retail_share = sliders.retail_share ?? DEFAULT_RETAIL_SHARE;
-  const setback = sliders.setback ?? 10;
+  const setback = sliders.setback ?? H201_DEFAULTS.setback;
 
   // 2. BUILDABLE ENVELOPE (h201_hard)
   const floors = Math.floor(height_limit / 10);
@@ -138,21 +111,23 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     lot_sqft,
     coverage_plate:
       envelopeCoverage(zone_class, far, coverage) *
-      lotAfterOpenSpace(lot_sqft, open_space_bonus),
+      lotAfterOpenSpace(lot_sqft, open_space_bonus, zone_class),
     setback,
     stepback: stepBackOf(sliders, zoneStepBack(zone_class)),
   });
 
-  // commercial use checker, returns 0 if the selected zone isn't compatible
-  const frac = include_retail ? commercialFracByZone(zone_class) : 0;
+  const retail = retailProgram({ ...sliders, zone_class, lot_sqft });
   const unit_size = mixUnitSize(unit_type);
   const env = podiumEnvelope({
     plates,
     far_cap,
-    retail_cap: frac * lot_sqft,
-    retail_share,
+    retail_cap: retail.retail_cap,
+    retail_share: retail.retail_share,
+    retail_min: retail.retail_min,
+    housing_above: retail.housing_above,
     unit_size,
     parking_ratio,
+    legal_ratio: sliders.parking_ratio == null,
     ...article6Parking(lot_sqft, sliders.parking_exempt),
   });
   const gross_residential_sqft = env.residential_sqft;
@@ -162,7 +137,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +
@@ -290,13 +265,11 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     affordable_rent * afd_rent_units * 12 + market_rent * mkt_rent_units * 12;
 
   const parking_income = calcParkingIncome(env.stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
   const pgi = pri + parking_income + admin_income;
   const vacancy_loss = pgi * VACANCY.rental;
 
-  const retail_pgi = include_retail
+  const retail_pgi = retail.has_retail
     ? net_commercial_sqft * retail_rent * 12 * mkt_rent_multiplier
     : 0;
   const retail_vacancy_loss = retail_pgi * VACANCY.default;
@@ -367,10 +340,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   );
   const {
     equity_amount,
-    loan_principal,
-    loan_fee,
     predev,
-    constInt,
     leaseup,
     total_financing_cost,
   } = sizing.dscr_binds
@@ -385,8 +355,8 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     [], // no grants in 201H
     lot_sqft,
     total_months,
-    sliders.target_return ?? DEFAULT_TARGET_RETURN,
-    sliders.profit_margin ?? DEFAULT_PROFIT_MARGIN
+    sliders.target_return ?? H201_DEFAULTS.target_return,
+    sliders.profit_margin ?? H201_DEFAULTS.profit_margin
   );
 
   const rlv = {
@@ -442,7 +412,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   // calculate ROC and target spread for output with user inputs
   const _roc = dev.dev_roc ?? 0;
   const _entry_cap = cap_rate;
-  const _target_spread = sliders.target_spread ?? DEFAULT_TARGET_SPREAD;
+  const _target_spread = sliders.target_spread ?? H201_DEFAULTS.target_spread;
   const _investment_spread = _roc - _entry_cap;
   const _target_roc = _entry_cap + _target_spread;
 

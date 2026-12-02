@@ -11,29 +11,13 @@
 
 import { calcFarBill6, lotCoverageBill6, ParcelOutput, SliderInputs } from "./calc-shared";
 import { runFarPathwaySingle } from "./calc-far-pathway";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-
-export const BILL6_DEFAULT_EQUITY = 0.3;
-export const BILL6_DEFAULT_HEIGHT_LIMIT = 30;
-export const BILL6_DEFAULT_FLOOR_HEIGHT = 10;
-export const BILL6_DEFAULT_LAND_COST = 130;
-export const BILL6_DEFAULT_PERMANENT_RATE = 0.0675;
-export const BILL6_DEFAULT_HOLD_YEARS = 10;
+import { BILL6_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 export function calcbill6Single(sliders: SliderInputs): ParcelOutput {
   return runFarPathwaySingle(sliders, {
     calcFar: (zone_class) => calcFarBill6(zone_class),
     calcCoverage: (zone_class) => lotCoverageBill6(zone_class),
-    defaults: {
-      equity: BILL6_DEFAULT_EQUITY,
-      height_limit: BILL6_DEFAULT_HEIGHT_LIMIT,
-      floor_height: BILL6_DEFAULT_FLOOR_HEIGHT,
-      land_cost: BILL6_DEFAULT_LAND_COST,
-      permanent_rate: BILL6_DEFAULT_PERMANENT_RATE,
-      hold_years: BILL6_DEFAULT_HOLD_YEARS,
-    },
+    inputs: BILL6_DEFAULTS,
+    lot: FALLBACK_LOTS.bill6,
   });
 }

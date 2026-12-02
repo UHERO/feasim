@@ -26,11 +26,6 @@ import {
   calcPropertyTax,
   calcSoftCosts,
   calcFarTod,
-  commercialFracByZone,
-  DEFAULT_PROFIT_MARGIN,
-  DEFAULT_RETAIL_SHARE,
-  DEFAULT_TARGET_RETURN,
-  DEFAULT_TARGET_SPREAD,
   EFFICIENCY,
   envelopeCoverage,
   excavationDepthByZone,
@@ -39,26 +34,23 @@ import {
   floorPlates,
   frontStripSqft,
   HOLD,
-  INCOME,
+  adminIncome,
   LOADING,
   lotCoverage,
   type HoldTaxRule,
   mixFixtureUnits,
   mixRentByAmi,
   mixUnitSize,
-  PARKING,
   PARKING_MINIMUM,
   podiumEnvelope,
+  retailProgram,
   resolveCapRate,
-  DEFAULT_CONST_MONTHS,
-  DEFAULT_PERMITTING_MONTHS,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   runDevFlipStrategy,
   runHoldStrategy,
   sizeConstructionLoan,
   stepBackOf,
-  todHeightLimit,
   todUseZone,
   specialDistrictTotal,
   VACANCY,
@@ -66,21 +58,9 @@ import {
   zoneStepBack,
   type ParcelOutput,
   type SliderInputs,
+  openSpaceRatio,
 } from "./calc-shared";
-
-// =========================================================
-// DEFAULTS
-// =========================================================
-export const TOD_DEFAULT_HEIGHT_LIMIT = 60;
-export const TOD_DEFAULT_FLOOR_HEIGHT = 10;
-export const TOD_DEFAULT_ZONE_CLASS = "AMX-1";
-export const TOD_DEFAULT_EQUITY = 0.3;
-export const TOD_DEFAULT_LAND_COST = 130;
-export const TOD_DEFAULT_PERMANENT_RATE = 0.0675;
-export const TOD_DEFAULT_HOLD_YEARS = 10;
-export const TOD_DEFAULT_RETAIL_RENT = 5;
-export const TOD_DEFAULT_AFFORDABLE_AMI = "ami_80";
-export const TOD_DEFAULT_MARKET_AMI = "ami_120";
+import { TOD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 // 15-year improvement-tax exemption, same hold/flip engine as calc-bill6.ts/
 // calc-standard.ts/calc-h201.ts (see runHoldStrategy's `taxRule` option)
@@ -91,40 +71,36 @@ const TOD_HOLD_TAX_RULE: HoldTaxRule = (year, land_value, assessed_value, tax_ra
 // MAIN ENTRY: calcTodSingle
 // =========================================================
 export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
-  const lot_sqft = sliders.lot_sqft ?? 5000;
-  const height_limit = sliders.height_limit ?? TOD_DEFAULT_HEIGHT_LIMIT;
-  const floor_height = sliders.floor_height ?? TOD_DEFAULT_FLOOR_HEIGHT;
-  const zone_class = sliders.zone_class ?? TOD_DEFAULT_ZONE_CLASS;
-  const unit_type = sliders.unit_type ?? "studio50_1br50";
-  const rental_split = 1;
-  const sale_split = 0;
+  const lot_sqft = sliders.lot_sqft ?? FALLBACK_LOTS.tod.lot_sqft;
+  const height_limit = sliders.height_limit ?? FALLBACK_LOTS.tod.height_limit;
+  const floor_height = sliders.floor_height ?? TOD_DEFAULTS.floor_height;
+  const zone_class = sliders.zone_class ?? FALLBACK_LOTS.tod.zone_class;
+  const unit_type = sliders.unit_type ?? TOD_DEFAULTS.unit_type;
   const leaseup_override = sliders.leaseup_months;
-  const equity = sliders.equity ?? TOD_DEFAULT_EQUITY;
-  const land_cost = sliders.land_cost ?? TOD_DEFAULT_LAND_COST;
-  const permanent_rate = sliders.permanent_rate ?? TOD_DEFAULT_PERMANENT_RATE;
-  const hold_years = sliders.hold_years ?? TOD_DEFAULT_HOLD_YEARS;
-  const amort_years = sliders.amort_years ?? HOLD.amort_years;
-  const min_dscr = sliders.min_dscr ?? 1.2;
-  const include_retail = sliders.include_retail ?? false;
-  const retail_rent = sliders.retail_rent ?? TOD_DEFAULT_RETAIL_RENT;
-  const affordable_ami = sliders.affordable_ami ?? TOD_DEFAULT_AFFORDABLE_AMI;
-  const market_ami = sliders.market_ami ?? TOD_DEFAULT_MARKET_AMI;
+  const equity = sliders.equity ?? TOD_DEFAULTS.equity;
+  const land_cost = sliders.land_cost ?? TOD_DEFAULTS.land_cost;
+  const permanent_rate = sliders.permanent_rate ?? TOD_DEFAULTS.permanent_rate;
+  const hold_years = sliders.hold_years ?? TOD_DEFAULTS.hold_years;
+  const amort_years = sliders.amort_years ?? TOD_DEFAULTS.amort_years;
+  const min_dscr = sliders.min_dscr ?? TOD_DEFAULTS.min_dscr;
+  const retail_rent = sliders.retail_rent ?? TOD_DEFAULTS.retail_rent;
+  const affordable_ami = sliders.affordable_ami ?? TOD_DEFAULTS.affordable_ami;
+  const market_ami = sliders.market_ami ?? TOD_DEFAULTS.market_ami;
   const construction_rate =
-    sliders.construction_rate ?? FINANCING.construction_rate;
+    sliders.construction_rate ?? TOD_DEFAULTS.construction_rate;
   const permitting_months =
-    sliders.permitting_months ?? DEFAULT_PERMITTING_MONTHS;
-  const impact_fee_per_unit = sliders.impact_fee ?? FEES.impact.per_dwelling;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? "market_units";
+    sliders.permitting_months ?? TOD_DEFAULTS.permitting_months;
+  const impact_fee_per_unit = sliders.impact_fee ?? TOD_DEFAULTS.impact_fee;
+  const waivable_fee_basis = sliders.waivable_fee_basis ?? TOD_DEFAULTS.waivable_fee_basis;
   // park dedication is only waived under Bill 7 (ROH 43-10.8); every other
   // pathway pays the in-lieu fee unless the caller says otherwise
-  const park = sliders.park ?? "in_lieu";
-  const const_months = sliders.const_months || DEFAULT_CONST_MONTHS;
+  const park = sliders.park ?? TOD_DEFAULTS.park;
+  const const_months = sliders.const_months || TOD_DEFAULTS.const_months;
   // market projects, property tax included (DEFAULT_INPUTS)
-  const opex_ratio = sliders.opex_ratio ?? 0.3;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? 450;
-  const parking_ratio = sliders.parking_ratio ?? PARKING.stalls_per_unit;
-  const retail_share = sliders.retail_share ?? DEFAULT_RETAIL_SHARE;
-  const setback = sliders.setback ?? 10;
+  const opex_ratio = sliders.opex_ratio ?? TOD_DEFAULTS.opex_ratio;
+  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? TOD_DEFAULTS.hard_cost_per_sqft;
+  const parking_ratio = sliders.parking_ratio ?? TOD_DEFAULTS.parking_ratio;
+  const setback = sliders.setback ?? TOD_DEFAULTS.setback;
 
   // 2. BUILDABLE ENVELOPE (tod_hard)
   const floors = Math.floor(height_limit / floor_height);
@@ -133,10 +109,11 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   // waikiki precincts must keep 35–50% of the lot open; that and the coverage
   // cap are both measured on the zoning lot, so the stricter one governs
   const far_cap = far * lot_sqft;
-  // § 21-3.120-2(b): the bonus is earned at 5:1, so it consumes ground
+  // the bonus is earned at the district's open-space ratio (5:1, 10:1 in
+  // BMX-4), so it consumes ground
   const open_space_sqft = Math.min(
     lot_sqft,
-    ((sliders.open_space_bonus ?? 0) * lot_sqft) / 5
+    ((sliders.open_space_bonus ?? 0) * lot_sqft) / openSpaceRatio(zone_class)
   );
   const net_lot_sqft = lot_sqft - open_space_sqft;
   // per-storey floor plates
@@ -154,15 +131,20 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   // commercial use checker, returns 0 if the selected zone isn't compatible.
   // IPD-T imports BMX-3 uses into every district but BMX-4 (§ 21-9.100-5(d)(1)),
   // so ground-floor commercial follows the use district, not the base district.
-  const frac = include_retail
-    ? commercialFracByZone(todUseZone(zone_class))
-    : 0;
+  const retail = retailProgram({
+    ...sliders,
+    zone_class,
+    lot_sqft,
+    use_zone: todUseZone(zone_class),
+  });
   const unit_size = mixUnitSize(unit_type);
   const env = podiumEnvelope({
     plates,
     far_cap,
-    retail_cap: frac * lot_sqft,
-    retail_share,
+    retail_cap: retail.retail_cap,
+    retail_share: retail.retail_share,
+    retail_min: retail.retail_min,
+    housing_above: retail.housing_above,
     unit_size,
     parking_ratio,
     // no parking minimum near rail (§ 21-6.20(a)); loading still applies
@@ -184,7 +166,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   const net_residential_sqft = gross_residential_sqft * EFFICIENCY;
   const net_commercial_sqft = gross_commercial_sqft * EFFICIENCY;
 
-  const residential_rate = hard_cost_per_sqft ?? 450;
+  const residential_rate = hard_cost_per_sqft;
   const retail_rate = residential_rate + RETAIL_PREMIUM;
   const building_cost =
     (gross_residential_sqft + env.lobby_sqft) * residential_rate +
@@ -305,13 +287,11 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
 
   // car parking income from the lever's stalls
   const parking_income = calcParkingIncome(env.stalls);
-  const admin_income =
-    max_units * 0.3 * INCOME.application_fee +
-    max_units * 0.7 * INCOME.lease_renewal;
+  const admin_income = adminIncome(max_units);
   const pgi = pri + admin_income + parking_income;
   const vacancy_loss = pgi * VACANCY.rental;
 
-  const retail_pgi = include_retail
+  const retail_pgi = retail.has_retail
     ? net_commercial_sqft * retail_rent * 12 * mkt_rent_multiplier
     : 0;
   const retail_vacancy_loss = retail_pgi * VACANCY.default;
@@ -381,10 +361,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   );
   const {
     equity_amount,
-    loan_principal,
-    loan_fee,
     predev,
-    constInt,
     leaseup,
     total_financing_cost,
   } = sizing.dscr_binds
@@ -399,8 +376,8 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     [],
     lot_sqft,
     total_months,
-    sliders.target_return ?? DEFAULT_TARGET_RETURN,
-    sliders.profit_margin ?? DEFAULT_PROFIT_MARGIN
+    sliders.target_return ?? TOD_DEFAULTS.target_return,
+    sliders.profit_margin ?? TOD_DEFAULTS.profit_margin
   );
 
   // =========================================================
@@ -453,7 +430,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   // calculate ROC and target spread with user inputs
   const _roc = dev.dev_roc ?? 0;
   const _entry_cap = cap_rate;
-  const _target_spread = sliders.target_spread ?? DEFAULT_TARGET_SPREAD;
+  const _target_spread = sliders.target_spread ?? TOD_DEFAULTS.target_spread;
   const _investment_spread = _roc - _entry_cap;
   const _target_roc = _entry_cap + _target_spread;
 

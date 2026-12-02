@@ -103,7 +103,7 @@ A pathway is a set of rules a project can be built under. Each pathway sets what
 
 ### Assumptions (Levers)
 
-Everything else comes from the pathway's defaults, `DEFAULT_INPUTS[program]`. "Levers" is the name of the third argument of `calcParcel` and `parcelInputs` in `src/parcels.ts`:
+Everything else comes from the pathway's defaults, `PATHWAY_DEFAULTS[program]` (also exported as `DEFAULT_INPUTS`). They are set once, in `src/defaults.ts`: `FEASIM_DEFAULTS` holds what every pathway shares, and each pathway (`BILL6_DEFAULTS`, `STANDARD_DEFAULTS`, `TOD_DEFAULTS`, `H201_DEFAULTS`, `BILL7_DEFAULTS`) overrides only what differs. The pathway calculators fall back to the same values, so a field you leave out gets its default, and apps should read their own defaults (sliders, forms) from these objects rather than keep copies. A field set to `undefined` is derived unless you set it: `grant_amount` follows `grant_type` (`statutoryGrant`), and `cap_rate` is the model's flat 5.1%. `EXAMPLE_LOTS[program]` is the hypothetical lot the dashboard's Project View opens on. "Levers" is the name of the third argument of `calcParcel` and `parcelInputs` in `src/parcels.ts`:
 `calcParcel(program, parcel, levers = {}, opts = {})`. Change any of them by passing levers as the third argument:
 
 ```ts
@@ -239,7 +239,9 @@ calcSingle({
 | `parcelInputs(program, parcel, levers?, opts?)` | The full set of inputs `calcParcel` would run, without running it |
 | `pathwayEnvelope(program, parcel, opts?)` | The height limit and FAR a pathway gives a parcel |
 | `calcSingle(inputs)` | The model: `SliderInputs` in, `ParcelOutput` out |
-| `DEFAULT_INPUTS[program]` | Each pathway's default assumptions |
+| `PATHWAY_DEFAULTS[program]`, `DEFAULT_INPUTS[program]` | Each pathway's default assumptions (the same object) |
+| `FEASIM_DEFAULTS`, `BILL6_DEFAULTS`, `STANDARD_DEFAULTS`, `TOD_DEFAULTS`, `H201_DEFAULTS`, `BILL7_DEFAULTS` | The shared defaults, and each pathway's |
+| `defaultsFor(program)`, `statutoryGrant(grant_type, unit_type?)`, `EXAMPLE_LOTS[program]`, `FALLBACK_LOTS[program]` | A pathway's defaults by id, the grant per unit a grant type pays (post-construction is blended over the unit mix, for the $40/sqft rule on units under 300 sqft), the Project View's example lot, and the lot a direct `calcSingle` call falls back to |
 | `overallLevel(result)` | The verdict: `"strong"`, `"marginal"` or `"poor"` |
 | `todIneligibleReason(parcel)`, `todNotApplicableReason(parcel, tier)` | Why a lot can't use a TOD permit, or can't have housing at a tier |
 
