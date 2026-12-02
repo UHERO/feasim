@@ -22,6 +22,8 @@ npm run build        # build dist
 | How a real parcel's height or FAR is set | `src/parcels.ts` (`pathwayEnvelope`) |
 | A default assumption | `src/defaults.ts`: `FEASIM_DEFAULTS` if every pathway shares it, otherwise the pathway's own (`BILL7_DEFAULTS`, ...). The calculators and the dashboard read it from there |
 | The feasibility verdict | `src/feasibility.ts` |
+| A new model input, or a change to one | `SliderInputs` in `calc-shared.ts` and its spec in `INPUT_FIELDS` (`src/validation.ts`); the typecheck fails until both agree. A parcel field: `Parcel` in `parcels.ts` and `PARCEL_FIELDS` |
+| The values an input allows | The list it comes from: `PROGRAM_IDS` and the other choice lists in `calc-shared.ts`, `UNIT_MIX` for unit types, `INCOME_LIMITS` for AMI levels, the district lists for zones. The types, validators and JSON Schemas follow |
 
 Remember the historical ids: `bill6` is the Standard (post Ord. 26-7) pathway and `standard` is the pre-Ord. 26-7 pathway.
 

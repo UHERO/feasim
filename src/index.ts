@@ -24,6 +24,17 @@ export {
 } from "./defaults";
 
 // constants and helpers the gauge and calculator use directly
+// the fixed choices the inputs take; their types derive from these
+export {
+  BUSINESS_HOUSING_OPTIONS,
+  FEE_BASES,
+  GRANT_TYPES,
+  GRANT_UNITS,
+  OPEN_SPACE_BONUS_MODES,
+  PARK_OPTIONS,
+  PROGRAM_IDS,
+} from "./calculations/calc-shared";
+
 export {
   DEFAULT_CAP_RATE,
   DEFAULT_TARGET_RETURN,
@@ -122,3 +133,6 @@ export * from "./parcels";
 
 // feasibility classifier applied to a model output
 export * from "./feasibility";
+
+// input validation and JSON Schemas, built from one spec per input
+export * from "./validation";

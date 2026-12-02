@@ -35,6 +35,10 @@ import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
 // Bill 7's height cap and statutory FAR, defined in calc-shared.ts
 export { BILL7_FAR, BILL7_MAX_HEIGHT };
 
+// a parcel's TOD permit route, and its distance band from the station
+export const TOD_REGIMES = ["pdt", "ipdt"] as const;
+export const TOD_PRECINCTS = ["core", "tiz"] as const;
+
 /** A real parcel's physical envelope. */
 export interface Parcel {
   tmk?: string;
@@ -45,7 +49,7 @@ export interface Parcel {
 
   // TOD only
   /** PD-T in an adopted special district, IPD-T elsewhere; absent = no permit */
-  tod_regime?: "pdt" | "ipdt";
+  tod_regime?: (typeof TOD_REGIMES)[number];
   /** entirely in the state land use urban district, § 21-9.100-5(b)(4) */
   slu_urban?: boolean;
   /** PD-T: parenthetical height on the TOD zoning map, ft */
@@ -53,7 +57,7 @@ export interface Parcel {
   /** a key into TOD_PLAN_STANDARDS */
   station_area?: string;
   /** "core" <= 1/4 mi, "tiz" 1/4 to 1/2 mi */
-  tod_precinct?: "core" | "tiz";
+  tod_precinct?: (typeof TOD_PRECINCTS)[number];
 
   // Standard, Bill 6 and 201H
   /** § 21-6.20(a): no off-street parking required */
@@ -91,7 +95,8 @@ export interface Envelope {
 
 /** Permit tiers, least to most. Minor and major permits are PD-T only (IPD-T
  *  treats them as base); "with_benefits" is PD-T or IPD-T approval. */
-export type TodTier = "base" | "minor_sd" | "major_sd" | "with_benefits";
+export const TOD_TIERS = ["base", "minor_sd", "major_sd", "with_benefits"] as const;
+export type TodTier = (typeof TOD_TIERS)[number];
 
 export interface TodEnvelopeOpts {
   tier?: TodTier;

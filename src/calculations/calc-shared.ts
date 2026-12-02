@@ -63,7 +63,8 @@ export function commercialFracByZone(zone_class: string): number {
 // "min_floor_area": a minimum nonresidential floor area, housing anywhere
 export const NONRESIDENTIAL_REQUIRED_ZONES = ["B-1", "B-2"];
 export const MAX_GROUND_LOBBY_SQFT = 1500;
-export type BusinessHousing = "above" | "min_floor_area";
+export const BUSINESS_HOUSING_OPTIONS = ["above", "min_floor_area"] as const;
+export type BusinessHousing = (typeof BUSINESS_HOUSING_OPTIONS)[number];
 
 /** § 21-5.50-1(c)(1)(B): nonresidential floor area a B-1 or B-2 lot must build.
  *  The law leaves exactly 7 acres undefined; it takes the larger tier. */
@@ -1711,7 +1712,15 @@ const HHFDC_TABLES: Record<string, HhfdcTable> = {
 // TYPES
 // =========================================================
 
-export type ProgramId = "bill7" | "standard" | "tod" | "h201" | "bill6";
+// the pathways, by program id; the ids are historical: bill6 is current
+// zoning and standard is the rules before Ord. 26-7
+export const PROGRAM_IDS = ["bill6", "standard", "tod", "h201", "bill7"] as const;
+export type ProgramId = (typeof PROGRAM_IDS)[number];
+
+// the fixed choices some inputs take; the input types below derive from these
+export const GRANT_TYPES = ["none", "pre_construct", "post_construct"] as const;
+export const GRANT_UNITS = ["all", "affordable"] as const;
+export const PARK_OPTIONS = ["exempt", "in_lieu"] as const;
 
 export interface SliderInputs {
   program: ProgramId;
@@ -1731,9 +1740,9 @@ export interface SliderInputs {
   market_ami?: string;
   construction_rate?: number;
   equity?: number;
-  grant_type?: "none" | "pre_construct" | "post_construct";
+  grant_type?: (typeof GRANT_TYPES)[number];
   grant_amount?: number;
-  grant_units?: "all" | "affordable";
+  grant_units?: (typeof GRANT_UNITS)[number];
   prevailing_wage_premium?: number;
   onsite_labor_share?: number;
   land_cost?: number;
@@ -1761,7 +1770,7 @@ export interface SliderInputs {
   stepback_ft_per_10ft?: number;
   /** @deprecated not read by the model; the permanent loan rate is `permanent_rate` */
   mortgage?: number;
-  park?: "exempt" | "in_lieu";
+  park?: (typeof PARK_OPTIONS)[number];
   permitting_months?: number;
   const_months?: number;
   unit_type?: string;
@@ -1905,9 +1914,11 @@ export interface ParcelOutput {
 }
 
 // soft cost waiver types
-export type FeeBasis = "all_units" | "market_units" | "none";
+export const FEE_BASES = ["all_units", "market_units", "none"] as const;
+export type FeeBasis = (typeof FEE_BASES)[number];
 
-export type OpenSpaceBonusMode = "auto" | "on" | "off";
+export const OPEN_SPACE_BONUS_MODES = ["auto", "on", "off"] as const;
+export type OpenSpaceBonusMode = (typeof OPEN_SPACE_BONUS_MODES)[number];
 
 // soft cost inputs (shared across all pathways)
 export type SoftCostInputs = {
