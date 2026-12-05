@@ -1,0 +1,14 @@
+dist/
+reports/
+coverage/
+node_modules/
+*.tgz
+package-lock.json
+bun.lock
+# written by release-please
+CHANGELOG.md
+# stored model results and fixtures: generated, and part of the published package
+test/__snapshots__/
+test/data/
+# prose and tables are written by hand; Prettier would re-pad every table
+*.md
