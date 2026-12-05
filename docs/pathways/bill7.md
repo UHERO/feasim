@@ -185,7 +185,7 @@ At the 45% premium, the pre-construction subsidy is still slightly better than t
 | `prevailing_wage_premium` | 0.45 | Pre-construction only: extra cost of on-site labor at prevailing wages, as a share of that labor |
 | `onsite_labor_share` | 0.25 | On-site labor as a share of hard cost; sets the premium and the cap |
 
-The defaults are in `BILL7_DEFAULTS` (`src/defaults.ts`), from the `PREVAILING_WAGE` and `GRANT` constants in `calc-shared.ts`. `grant_amount` is listed as `undefined`: unless set, it follows `grant_type` (`statutoryGrant`).
+The defaults are in `BILL7_DEFAULTS` (`src/defaults.ts`), from the `PREVAILING_WAGE` and `GRANT` constants in `src/calculations/shared/constants.ts`. `grant_amount` is listed as `undefined`: unless set, it follows `grant_type` (`statutoryGrant`).
 
 Outputs (`ParcelOutput`, Bill 7 only):
 
@@ -203,7 +203,7 @@ A pre-construction subsidy may only pay prevailing wages to on-site laborers and
 
 The premium is added to hard cost after cost escalation, so it carries through contingency, construction management, predevelopment costs and the loan. It is included in `hard_cost` and shown in the Project Summary's Uses of Funds under Hard Costs. Property tax still uses the market-wage hard cost, since higher wages don't make the building worth more. Post-construction runs get no premium.
 
-The constant is `PREVAILING_WAGE.labor_premium` in `src/calculations/calc-shared.ts` (0.45, up from 0.15), and `prevailing_wage_premium` overrides it per run. The chosen sensitivity range is **35% to 55%**, about 9–14% of hard cost.
+The constant is `PREVAILING_WAGE.labor_premium` in `src/calculations/shared/constants.ts` (0.45, up from 0.15), and `prevailing_wage_premium` overrides it per run. The chosen sensitivity range is **35% to 55%**, about 9–14% of hard cost.
 
 ### What counts as the prevailing wage
 

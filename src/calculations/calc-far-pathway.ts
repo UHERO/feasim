@@ -26,7 +26,7 @@ import {
   mixFixtureUnits,
   mixRentByAmi,
   mixUnitSize,
-  ParcelOutput,
+  type ParcelOutput,
   podiumEnvelope,
   retailProgram,
   resolveCapRate,
@@ -35,8 +35,8 @@ import {
   runDevFlipStrategy,
   runHoldStrategy,
   sizeConstructionLoan,
-  SliderInputs,
-  StepBack,
+  type SliderInputs,
+  type StepBack,
   stepBackOf,
   VACANCY,
   zeroOutput,
@@ -73,7 +73,7 @@ function farPathwayHard(
   max_far?: number,
   stepback?: StepBack,
   open_space_bonus = 0,
-  parking_exempt = false
+  parking_exempt = false,
 ) {
   const floors = Math.floor(height_limit / floor_height);
 
@@ -178,7 +178,7 @@ function farPathwayLoanSizing(
   // 0 for the RLV loan (construction cost only), land cost for the deal loan
   land_in_base: number,
   // second pass: principal already sized to the DSCR take-out
-  loan_principal_override?: number
+  loan_principal_override?: number,
 ) {
   const hard_cost_contingency = hard_cost * FINANCING.contingency;
   const total_dev_cost = hard_cost_contingency + soft_cost;
@@ -214,7 +214,7 @@ function farPathwayRental(
   unit_type: string,
   affordable_ami: string,
   market_ami: string,
-  retail_rent: number
+  retail_rent: number,
 ) {
   // affordable rent caps reset with each year's hud limits (roh 32-1.1 uses
   // the current ami), so they escalate over permitting like market rents
@@ -246,9 +246,19 @@ function farPathwayRental(
   const egi = residential_egi + retail_egi;
   // affordable rent income, which grows with ami in a hold
   const affordable_egi =
-    pgi > 0 ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi) : 0;
+    pgi > 0
+      ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi)
+      : 0;
 
-  return { pri, pgi, egi, retail_pgi, retail_egi, residential_egi, affordable_egi };
+  return {
+    pri,
+    pgi,
+    egi,
+    retail_pgi,
+    retail_egi,
+    residential_egi,
+    affordable_egi,
+  };
 }
 
 // =========================================================
@@ -269,7 +279,7 @@ export function farPathwaySale(
   unit_type: string,
   affordable_ami_pct: number,
   market_ami_pct: number,
-  permanent_rate: number
+  permanent_rate: number,
 ) {
   const afd_sale_multiplier =
     FINANCING.ami_escalation ** ((const_months + total_carry_months) / 12);
@@ -297,7 +307,7 @@ export function farPathwaySale(
 function farPathwayOpex(
   residential_egi: number,
   retail_egi: number,
-  opex_ratio: number
+  opex_ratio: number,
 ) {
   const residential_opex = residential_egi * opex_ratio;
   const retail_opex = retail_egi * opex_ratio;
@@ -320,7 +330,7 @@ function farPathwayNoi(
   permitting_months: number,
   total_carry_months: number,
   property_tax: number,
-  cap_rate_override?: number
+  cap_rate_override?: number,
 ) {
   const cap_rate = resolveCapRate(cap_rate_override);
 
@@ -349,7 +359,7 @@ function farPathwayNoi(
 }
 
 // Step 9 (developer feasibility: the hold and flip exit strategies) now
-// lives in calc-shared.ts as runDevFlipStrategy/runHoldStrategy, shared with
+// lives in shared/strategies.ts as runDevFlipStrategy/runHoldStrategy, shared with
 // calc-h201.ts and calc-tod.ts — bill6, standard, and those two have
 // identical hold/flip math (h201 and tod round a couple of extra fields,
 // and tod's property tax follows its own 15-year exemption; see
@@ -361,7 +371,7 @@ function farPathwayNoi(
 
 export function runFarPathwaySingle(
   sliders: SliderInputs,
-  rules: FarPathwayRules
+  rules: FarPathwayRules,
 ): ParcelOutput {
   const lot_sqft = sliders.lot_sqft ?? rules.lot.lot_sqft;
   const height_limit = sliders.height_limit ?? rules.lot.height_limit;
@@ -384,12 +394,14 @@ export function runFarPathwaySingle(
   const construction_rate =
     sliders.construction_rate ?? rules.inputs.construction_rate;
   const impact_fee_per_unit = sliders.impact_fee ?? rules.inputs.impact_fee;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? rules.inputs.waivable_fee_basis;
+  const waivable_fee_basis =
+    sliders.waivable_fee_basis ?? rules.inputs.waivable_fee_basis;
   const floor_height = sliders.floor_height ?? rules.inputs.floor_height;
   const permitting_months_val =
     sliders.permitting_months ?? rules.inputs.permitting_months;
   const setback = sliders.setback ?? rules.inputs.setback;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? rules.inputs.hard_cost_per_sqft;
+  const hard_cost_per_sqft =
+    sliders.hard_cost_per_sqft ?? rules.inputs.hard_cost_per_sqft;
   // Article 6 minimum unless the lever is set (§ 21-6.20)
   const parking_ratio =
     sliders.parking_ratio ??
@@ -412,7 +424,7 @@ export function runFarPathwaySingle(
     max_far,
     stepBackOf(sliders, zoneStepBack(zone_class)),
     sliders.open_space_bonus ?? 0,
-    sliders.parking_exempt ?? false
+    sliders.parking_exempt ?? false,
   );
   if (hard.max_units <= 0)
     return zeroOutput("hypothetical", zone_class, lot_sqft, height_limit);
@@ -450,14 +462,14 @@ export function runFarPathwaySingle(
   // RLV doesn't include land, the rest do
   const financeAt = (
     land_in_base: number,
-    loan_principal_override?: number
+    loan_principal_override?: number,
   ) => {
     const loan = farPathwayLoanSizing(
       hard_cost,
       soft_cost,
       equity,
       land_in_base,
-      loan_principal_override
+      loan_principal_override,
     );
 
     // pre-dev equity (no compounding, IRR handles time cost)
@@ -465,13 +477,13 @@ export function runFarPathwaySingle(
     const predev = calcPredevEquity(
       construct_cost,
       permitting_months_val,
-      loan.equity_amount - land_in_base
+      loan.equity_amount - land_in_base,
     );
 
     const const_int = calcConstructionInterest(
       loan.loan_principal,
       const_months,
-      construction_rate
+      construction_rate,
     );
 
     const leaseup = calcLeaseupCarry(
@@ -479,7 +491,7 @@ export function runFarPathwaySingle(
       rental_units,
       sale_units,
       construction_rate,
-      leaseup_override
+      leaseup_override,
     );
 
     // total financing cost = real debt costs only (no predev carry)
@@ -506,7 +518,7 @@ export function runFarPathwaySingle(
     unit_type,
     affordable_ami,
     market_ami,
-    retail_rent
+    retail_rent,
   );
 
   // Step 5: Sale value (8/26/2026 for-sale units discarded)
@@ -530,7 +542,7 @@ export function runFarPathwaySingle(
     permitting_months_val,
     total_carry_months,
     property_tax,
-    sliders.cap_rate
+    sliders.cap_rate,
   );
 
   // Step 7b: size the construction loan to the DSCR take-out
@@ -547,7 +559,7 @@ export function runFarPathwaySingle(
     ltc_pass.loan.amount_to_finance,
     equity,
     ltc_pass.leaseup.final_principal,
-    take_out
+    take_out,
   );
   const rlv_financing_cost = (
     rlv_sizing.dscr_binds ? financeAt(0, rlv_sizing.loan_principal) : ltc_pass
@@ -558,7 +570,7 @@ export function runFarPathwaySingle(
     deal_ltc.loan.amount_to_finance,
     equity,
     deal_ltc.leaseup.final_principal,
-    take_out
+    take_out,
   );
   const { loan, predev, leaseup, total_financing_cost } = sizing.dscr_binds
     ? financeAt(land_cost_total, sizing.loan_principal)
@@ -573,7 +585,7 @@ export function runFarPathwaySingle(
     lot_sqft,
     total_months,
     sliders.target_return ?? rules.inputs.target_return,
-    sliders.profit_margin ?? rules.inputs.profit_margin
+    sliders.profit_margin ?? rules.inputs.profit_margin,
   );
 
   // Step 9: Developer feasibility
@@ -695,6 +707,6 @@ export function runFarPathwaySingle(
     dev_investment_spread: Math.round(_investment_spread * 10000) / 10000,
     dev_target_roc: Math.round(_target_roc * 10000) / 10000,
     dev_is_feasible: _roc >= _target_roc,
-    ...(dev as Partial<ParcelOutput>),
+    ...dev,
   } as ParcelOutput;
 }

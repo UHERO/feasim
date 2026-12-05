@@ -18,7 +18,6 @@ import {
   calcLeaseupCarry,
   calcParkArea,
   calcParkingIncome,
-  calcPermanentLoan,
   calcPredevEquity,
   calcPropertyTax,
   calcSoftCosts,
@@ -26,30 +25,27 @@ import {
   commercialFracByZone,
   EFFICIENCY,
   envelopeCoverage,
-  equityFirstDraws,
   excavationDepthByZone,
   FINANCING,
   floorPlates,
-  HOLD,
   adminIncome,
   mixFixtureUnits,
   statutoryGrant,
   mixRentByAmi,
   mixUnitSize,
-  ParcelOutput,
+  type ParcelOutput,
   podiumEnvelope,
   resolveCapRate,
   RETAIL_CAP_SPREAD,
   RETAIL_PREMIUM,
   sizeConstructionLoan,
-  SliderInputs,
-  exitCapRate,
-  solveIRR,
+  type SliderInputs,
   stepBackOf,
   VACANCY,
   zeroOutput,
-  holdEgi,
-  sellingCosts,
+  improvementExemptHoldTax,
+  runDevFlipStrategy,
+  runHoldStrategy,
 } from "./calc-shared";
 import { BILL7_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
@@ -64,7 +60,8 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const equity = sliders.equity ?? BILL7_DEFAULTS.equity;
   const land_cost = sliders.land_cost ?? BILL7_DEFAULTS.land_cost;
   const leaseup_override = sliders.leaseup_months;
-  const permanent_rate = sliders.permanent_rate ?? BILL7_DEFAULTS.permanent_rate;
+  const permanent_rate =
+    sliders.permanent_rate ?? BILL7_DEFAULTS.permanent_rate;
   const hold_years = sliders.hold_years ?? BILL7_DEFAULTS.hold_years;
   const amort_years = sliders.amort_years ?? BILL7_DEFAULTS.amort_years;
   const min_dscr = sliders.min_dscr ?? BILL7_DEFAULTS.min_dscr;
@@ -74,9 +71,11 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   // per affordable unit; post-construction pays $40/sqft below 300 sqft
   const grant_amount =
     sliders.grant_amount ?? statutoryGrant(grant_type, unit_type);
-  const include_retail = sliders.include_retail ?? BILL7_DEFAULTS.include_retail;
+  const include_retail =
+    sliders.include_retail ?? BILL7_DEFAULTS.include_retail;
   const retail_rent = sliders.retail_rent ?? BILL7_DEFAULTS.retail_rent;
-  const affordable_ami = sliders.affordable_ami ?? BILL7_DEFAULTS.affordable_ami;
+  const affordable_ami =
+    sliders.affordable_ami ?? BILL7_DEFAULTS.affordable_ami;
   const market_ami = sliders.market_ami ?? BILL7_DEFAULTS.market_ami;
   const construction_rate =
     sliders.construction_rate ?? BILL7_DEFAULTS.construction_rate;
@@ -87,14 +86,17 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     sliders.zone_class ?? (height_limit <= 30 ? "low_rise" : "mid_rise");
   const permitting_months_val =
     sliders.permitting_months ?? BILL7_DEFAULTS.permitting_months;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? BILL7_DEFAULTS.hard_cost_per_sqft;
+  const hard_cost_per_sqft =
+    sliders.hard_cost_per_sqft ?? BILL7_DEFAULTS.hard_cost_per_sqft;
   // Bill 7 projects are exempt from off-street parking (ROH 32-2.3)
   const parking_ratio = sliders.parking_ratio ?? BILL7_DEFAULTS.parking_ratio;
   const retail_share = sliders.retail_share ?? BILL7_DEFAULTS.retail_share;
   const setback = sliders.setback ?? BILL7_DEFAULTS.setback;
-  const building_area_per_unit = sliders.building_area_per_unit ?? BILL7_DEFAULTS.building_area_per_unit;
+  const building_area_per_unit =
+    sliders.building_area_per_unit ?? BILL7_DEFAULTS.building_area_per_unit;
   const max_far = sliders.max_far ?? FALLBACK_LOTS.bill7.max_far;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? BILL7_DEFAULTS.waivable_fee_basis;
+  const waivable_fee_basis =
+    sliders.waivable_fee_basis ?? BILL7_DEFAULTS.waivable_fee_basis;
   // bill 7 waives park dedication (roh 43-10.8), so exempt costs nothing.
   // in_lieu charges market units, as in every pathway
   const park = sliders.park === "in_lieu" ? "in_lieu" : "none";
@@ -130,7 +132,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
         : COMMERCIAL_COVERAGE.commercial2;
   const unit_size = mixUnitSize(unit_type);
   const max_units_by_law = Math.floor(
-    (lot_sqft * max_far) / building_area_per_unit
+    (lot_sqft * max_far) / building_area_per_unit,
   );
   const env = podiumEnvelope({
     plates,
@@ -186,7 +188,8 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const is_pre = grant_type === "pre_construct";
   // prevailing wage premium on on-site labor, pre-construction only
   const pw_premium = is_pre
-    ? (sliders.prevailing_wage_premium ?? BILL7_DEFAULTS.prevailing_wage_premium)
+    ? (sliders.prevailing_wage_premium ??
+      BILL7_DEFAULTS.prevailing_wage_premium)
     : 0;
   const onsite_labor =
     (sliders.onsite_labor_share ?? BILL7_DEFAULTS.onsite_labor_share) *
@@ -200,7 +203,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const subsidy_requested = is_pre ? subsidy_units * grant_amount : 0;
   const pre_construction_subsidy = Math.min(
     subsidy_requested,
-    subsidy_labor_cap
+    subsidy_labor_cap,
   );
 
   // =========================================================
@@ -256,14 +259,14 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     const predev = calcPredevEquity(
       construct_cost,
       permitting_months_val,
-      equity_amount - land_in_base
+      equity_amount - land_in_base,
     );
 
     // construction interest
     const const_int = calcConstructionInterest(
       loan_principal,
       const_months_val,
-      construction_rate
+      construction_rate,
     );
 
     // lease-up carry
@@ -272,7 +275,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
       afd_rent_units + mkt_rent_units,
       0,
       construction_rate,
-      leaseup_override
+      leaseup_override,
     );
 
     // total financing cost = real debt costs only (no predev carry)
@@ -296,11 +299,10 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   // grant cash by month: pre-construction evenly over construction
   // (ROH 32-5.2(8)), post-construction when construction ends (32-4.2(c))
   const construction_end = permitting_months_val + const_months_val;
-  const grant_flows: number[] = new Array(total_months + 1).fill(0);
+  const grant_flows: number[] = new Array<number>(total_months + 1).fill(0);
   for (let m = permitting_months_val + 1; m <= construction_end; m++)
     grant_flows[m] += pre_construction_subsidy / const_months_val;
   grant_flows[construction_end] += post_construction_grant;
-  const total_grants = pre_construction_subsidy + post_construction_grant;
 
   // =========================================================
   // Step 4: Revenue
@@ -336,7 +338,9 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const egi = residential_egi + retail_egi;
   // affordable rent income, which grows with ami in a hold
   const affordable_egi =
-    pgi > 0 ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi) : 0;
+    pgi > 0
+      ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi)
+      : 0;
 
   // =========================================================
   // Step 5: Opex
@@ -356,7 +360,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
   const property_tax = calcPropertyTax(
     land_cost * lot_sqft,
     open_shop_hard_cost,
-    tax_exempt
+    tax_exempt,
   );
   const tax = allocatePropertyTax(property_tax, residential_egi, retail_egi);
   const residential_noi =
@@ -392,7 +396,7 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     amount_to_finance,
     equity,
     ltc_pass.leaseup.final_principal,
-    take_out
+    take_out,
   );
   const rlv_financing_cost = (
     rlv_sizing.dscr_binds ? financeAt(0, rlv_sizing.loan_principal) : ltc_pass
@@ -404,16 +408,12 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     deal_base,
     equity,
     deal_ltc.leaseup.final_principal,
-    take_out
+    take_out,
   );
-  const {
-    equity_amount,
-    predev,
-    leaseup,
-    total_financing_cost,
-  } = sizing.dscr_binds
-    ? financeAt(land_cost_total, sizing.loan_principal)
-    : deal_ltc;
+  const { equity_amount, predev, leaseup, total_financing_cost } =
+    sizing.dscr_binds
+      ? financeAt(land_cost_total, sizing.loan_principal)
+      : deal_ltc;
 
   // =========================================================
   // Step 7: Developer RLV
@@ -428,210 +428,61 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     lot_sqft,
     total_months,
     target_return,
-    sliders.profit_margin ?? BILL7_DEFAULTS.profit_margin
+    sliders.profit_margin ?? BILL7_DEFAULTS.profit_margin,
   );
   // =========================================================
   // Step 8: Developer Feasibility
   // =========================================================
-  // the deal loan's base includes land, so equity_amount already carries the
-  // developer's share of the land purchase
-  const total_equity_invested = equity_amount;
-  let dev: Partial<ParcelOutput>;
-
-  if (hold_years === 0) {
-    // DEV FLIP
-    const selling_costs = sellingCosts(gdv);
-    const post_grant = post_construction_grant;
-    const equity_out = gdv - selling_costs - leaseup.final_principal;
-
-    // monthly cashflow: equity draws, grants as paid, exit at end
-    const cashflows = new Array(total_months + 1).fill(0);
-    // equity first: land, then predev, then the balance at loan closing
-    equityFirstDraws(
-      equity_amount,
-      land_cost_total,
-      predev.monthly_predev_spend,
-      permitting_months_val
-    ).forEach((d, m) => {
-      cashflows[m] += d;
-    });
-    grant_flows.forEach((g, m) => {
-      cashflows[m] += g;
-    });
-    cashflows[total_months] += equity_out;
-
-    const levered_irr = solveIRR(cashflows, true);
-    const cash_in = equity_out + total_grants;
-    const equity_multiple = cash_in / total_equity_invested;
-    const roi = (cash_in - total_equity_invested) / total_equity_invested;
-
-    const total_dev_cost_full =
-      total_dev_cost + land_cost_total + total_financing_cost;
-    // grants count as developer cash
-    const profit =
-      gdv -
-      selling_costs -
-      total_dev_cost_full +
-      post_grant +
-      pre_construction_subsidy;
-    // return on cost is measured on the capital the developer has to put into the project
-    const capital_subsidy = post_grant + pre_construction_subsidy;
-    const net_dev_cost = total_dev_cost_full - capital_subsidy;
-    const roc = noi / net_dev_cost;
-
-    dev = {
-      dev_strategy: "dev_flip",
-      dev_hold_years: 0,
-      dev_post_grant: post_grant,
-      dev_land_cost: land_cost_total,
-      dev_total_dev_cost: total_dev_cost_full,
-      dev_capital_subsidy: Math.round(capital_subsidy),
-      dev_net_dev_cost: Math.round(net_dev_cost),
-      dev_levered_irr: Math.round(levered_irr * 10000) / 10000,
-      dev_equity_multiple: Math.round(equity_multiple * 100) / 100,
-      dev_profit: Math.round(profit),
-      dev_roi: Math.round(roi * 10000) / 10000,
-      dev_roc: Math.round(roc * 10000) / 10000,
-      dev_gdv: gdv,
-      dev_selling_costs: Math.round(selling_costs),
-      dev_equity_out: Math.round(cash_in),
-      dev_loan_payoff: Math.round(leaseup.final_principal),
-      dev_perm_principal: null,
-      dev_perm_rate: null,
-      dev_annual_debt_svc: null,
-      dev_dscr: null,
-      dev_is_bankable: null,
-      dev_cash_on_cash: null,
-      dev_entry_cap: null,
-      dev_exit_cap: null,
-      dev_yr1_prop_tax: null,
-      dev_equity_invested: total_equity_invested,
-    };
-  } else {
-    // HOLD STRATEGY
-    const post_grant = post_construction_grant;
-
-    const land_value = land_cost * lot_sqft;
-    const improvement_value = open_shop_hard_cost;
-    const tax_rate = FINANCING.rpt_residential;
-    // yr1: land only (exemption)
-    const yr1_prop_tax = tax_exempt
-      ? land_value * tax_rate
-      : (land_value + improvement_value) * tax_rate;
-    const yr1_noi_after_tax = egi - operating_expenses - yr1_prop_tax;
-
-    const perm = calcPermanentLoan(
-      leaseup.final_principal,
-      yr1_noi_after_tax,
-      permanent_rate,
-      hold_years,
-      amort_years,
-      min_dscr
-    );
-
-    const entry_cap = cap_rate;
-    const exit_cap = exitCapRate(entry_cap, hold_years);
-
-    const hold_months = hold_years * 12;
-    const total_with_hold = total_months + hold_months;
-    const cf = new Array(total_with_hold + 1).fill(0);
-    // equity drawn as in the flip: land, predev, rest at closing
-    equityFirstDraws(
-      equity_amount,
-      land_cost_total,
-      predev.monthly_predev_spend,
-      permitting_months_val
-    ).forEach((d, m) => {
-      cf[m] += d;
-    });
-    grant_flows.forEach((g, m) => {
-      cf[m] += g;
-    });
-
-    let current_egi = egi;
-    let current_opex = operating_expenses;
-    // assessed value is reassessed annually, not frozen at cost
-    let assessed_value = land_value + improvement_value;
-    let stored_selling_costs = 0;
-
-    for (let yr = 1; yr <= hold_years; yr++) {
-      if (yr > 1) {
-        current_egi = holdEgi(egi, affordable_egi, yr - 1);
-        // expenses run on their own inflation series, not as a fixed share of EGI
-        current_opex *= 1 + HOLD.annual_opex_growth;
-        assessed_value *= 1 + HOLD.annual_assessment_growth;
-      }
-      // Bill 7: 15-year exemption on improvements
-      const prop_tax =
-        tax_exempt && yr <= HOLD.tax_exemption_years
-          ? land_value * tax_rate
-          : assessed_value * tax_rate;
-
-      const current_noi = current_egi - current_opex - prop_tax;
-      const levered_cf = current_noi - perm.annual_debt_svc;
-
-      const monthly_cf = levered_cf / 12;
-      for (let mo = 1; mo <= 12; mo++) {
-        cf[total_months + (yr - 1) * 12 + mo] = monthly_cf;
-      }
-
-      if (yr === hold_years) {
-        // next year's noi, at next year's egi growth
-        const forward_noi =
-          current_noi *
-          (holdEgi(egi, affordable_egi, yr) / holdEgi(egi, affordable_egi, yr - 1));
-        const gross_sale = forward_noi / exit_cap;
-        stored_selling_costs = sellingCosts(gross_sale);
-        const net_reversion =
-          gross_sale - stored_selling_costs - perm.remaining_bal;
-        cf[total_with_hold] += net_reversion;
-      }
-    }
-
-    const annual_irr = solveIRR(cf, true);
-    const total_cash_in = cf.reduce((s, v) => s + Math.max(0, v), 0);
-
-    // after declaring total_equity_invested above
-    const equity_multiple = total_cash_in / total_equity_invested;
-    const roi = (total_cash_in - total_equity_invested) / total_equity_invested;
-    const profit = total_cash_in - total_equity_invested;
-    const yr1_levered_cf = yr1_noi_after_tax - perm.annual_debt_svc;
-    const cash_on_cash = yr1_levered_cf / total_equity_invested;
-    const total_dev_cost_full =
-      total_dev_cost + land_cost_total + total_financing_cost;
-    const capital_subsidy = post_grant + pre_construction_subsidy;
-    const net_dev_cost = total_dev_cost_full - capital_subsidy;
-    const roc = noi / net_dev_cost;
-
-    dev = {
-      dev_strategy: "hold",
-      dev_hold_years: hold_years,
-      dev_post_grant: post_grant,
-      dev_land_cost: land_cost_total,
-      dev_total_dev_cost: total_dev_cost_full,
-      dev_capital_subsidy: Math.round(capital_subsidy),
-      dev_net_dev_cost: Math.round(net_dev_cost),
-      dev_levered_irr: Math.round(annual_irr * 10000) / 10000,
-      dev_equity_multiple: Math.round(equity_multiple * 100) / 100,
-      dev_profit: Math.round(profit),
-      dev_roi: Math.round(roi * 10000) / 10000,
-      dev_roc: Math.round(roc * 10000) / 10000,
-      dev_gdv: gdv,
-      dev_selling_costs: Math.round(stored_selling_costs),
-      dev_equity_out: Math.round(total_cash_in),
-      dev_loan_payoff: perm.remaining_bal,
-      dev_perm_principal: perm.perm_principal,
-      dev_perm_rate: permanent_rate,
-      dev_annual_debt_svc: perm.annual_debt_svc,
-      dev_dscr: perm.dscr,
-      dev_is_bankable: perm.is_bankable,
-      dev_cash_on_cash: Math.round(cash_on_cash * 10000) / 10000,
-      dev_entry_cap: Math.round(entry_cap * 10000) / 10000,
-      dev_exit_cap: Math.round(exit_cap * 10000) / 10000,
-      dev_yr1_prop_tax: Math.round(yr1_prop_tax),
-      dev_equity_invested: total_equity_invested,
-    };
-  }
+  // the shared hold / flip engine, with Bill 7's grants and, at 80% AMI or
+  // below, the 15-year improvement-tax exemption
+  const grants = {
+    flows: grant_flows,
+    post_grant: post_construction_grant,
+    pre_construction_subsidy,
+  };
+  const dev: Partial<ParcelOutput> =
+    hold_years === 0
+      ? runDevFlipStrategy({
+          equity_amount,
+          loan_balance: leaseup.final_principal,
+          gdv,
+          noi,
+          dev_cost: total_dev_cost,
+          total_financing_cost,
+          total_months,
+          permitting_months: permitting_months_val,
+          monthly_predev_spend: predev.monthly_predev_spend,
+          land_cost_sqft: land_cost,
+          lot_sqft,
+          grants,
+        })
+      : runHoldStrategy({
+          equity_amount,
+          loan_balance: leaseup.final_principal,
+          gdv,
+          noi,
+          egi,
+          operating_expenses,
+          dev_cost: total_dev_cost,
+          total_financing_cost,
+          hard_cost: open_shop_hard_cost,
+          total_months,
+          permitting_months: permitting_months_val,
+          monthly_predev_spend: predev.monthly_predev_spend,
+          land_cost_sqft: land_cost,
+          lot_sqft,
+          permanent_rate,
+          hold_years,
+          amort_years,
+          min_dscr,
+          cap_rate,
+          // Bill 7 builds rentals only
+          gross_sales: 0,
+          affordable_egi,
+          taxRule: tax_exempt ? improvementExemptHoldTax : undefined,
+          grants,
+          report_unlevered_perm: true,
+        });
 
   // calculate ROC and target spread for output with user inputs
   const _roc = dev.dev_roc ?? 0;
@@ -713,6 +564,6 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
     dev_investment_spread: Math.round(_investment_spread * 10000) / 10000,
     dev_target_roc: Math.round(_target_roc * 10000) / 10000,
     dev_is_feasible: _roc >= _target_roc,
-    ...(dev as Partial<ParcelOutput>),
+    ...dev,
   } as ParcelOutput;
 }

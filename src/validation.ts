@@ -88,6 +88,8 @@ type FieldFor<T> = [T] extends [number]
     ? BooleanField
     : StringField;
 type RequiredKeys<T> = {
+  // the usual test for an optional key: only an optional key's Pick accepts {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
 }[keyof T];
 
@@ -590,7 +592,7 @@ const result = (errors: ValidationIssue[]): ValidationResult => ({
 
 /** Check a full set of model inputs, as `calcSingle` takes them. */
 export function validateInputs(inputs: unknown): ValidationResult {
-  const errors = validateAgainst(INPUT_FIELDS as AnySpecs, inputs);
+  const errors = validateAgainst(INPUT_FIELDS, inputs);
   if (isPlainObject(inputs))
     errors.push(...crossFieldErrors(inputs.program, inputs));
   return result(errors);
@@ -602,7 +604,7 @@ export function validateLevers(
   levers: unknown,
   program?: string,
 ): ValidationResult {
-  const errors = validateAgainst(INPUT_FIELDS as AnySpecs, levers, {
+  const errors = validateAgainst(INPUT_FIELDS, levers, {
     partial: true,
   });
   if (isPlainObject(levers))
@@ -612,7 +614,7 @@ export function validateLevers(
 
 /** Check a parcel, as `calcParcel` takes it. */
 export function validateParcel(parcel: unknown): ValidationResult {
-  return result(validateAgainst(PARCEL_FIELDS as AnySpecs, parcel));
+  return result(validateAgainst(PARCEL_FIELDS, parcel));
 }
 
 /** Check everything `calcParcel` takes. Fields are prefixed with the argument
@@ -638,7 +640,7 @@ export function validateParcelRun(
   errors.push(
     ...prefixed(
       "opts",
-      validateAgainst(TOD_OPTION_FIELDS as AnySpecs, opts, { partial: true }),
+      validateAgainst(TOD_OPTION_FIELDS, opts, { partial: true }),
     ),
   );
   return result(errors);
@@ -725,7 +727,7 @@ export const INPUTS_SCHEMA = {
   ...objectSchema(
     "SliderInputs",
     "A full set of model inputs, as calcSingle takes them.",
-    INPUT_FIELDS as AnySpecs,
+    INPUT_FIELDS,
   ),
   allOf: [H201_RULE],
 };
@@ -734,7 +736,7 @@ export const INPUTS_SCHEMA = {
 export const LEVERS_SCHEMA = objectSchema(
   "Levers",
   "Any subset of the model inputs, overriding a pathway's defaults in calcParcel.",
-  INPUT_FIELDS as AnySpecs,
+  INPUT_FIELDS,
   { partial: true },
 );
 
@@ -742,5 +744,5 @@ export const LEVERS_SCHEMA = objectSchema(
 export const PARCEL_SCHEMA = objectSchema(
   "Parcel",
   "A real parcel, as calcParcel takes it.",
-  PARCEL_FIELDS as AnySpecs,
+  PARCEL_FIELDS,
 );

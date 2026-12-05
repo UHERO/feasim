@@ -2,13 +2,24 @@
 // Dispatches to per-program calculators and re-exports for consumers.
 //
 // Architecture:
-//   calc-shared.ts    — shared constants, types, helpers (from assumptions.R)
-//   calc-bill7.ts     — Bill 7 calculator (ROH Chapter 32)
-//   calc-standard.ts  — Standard calculator (from calculator/standard/*.R)
-//   calc-tod.ts       — TOD calculator (IPDT/PDT/TOD Special Districts)
-//   calc-h201.ts      — 201-H housing
-//   calc-bill6.ts     — Bill 6 calculator (ROH Chapter 25, ordinance)
-//   calculations.ts   — this file: re-exports + dispatch
+//   calc-shared.ts       — the shared model, re-exported from ./shared:
+//     constants.ts       — rates, fees, costs and other fixed assumptions
+//     water-charges.ts   — BWS water charges
+//     hhfdc-prices.ts    — HHFDC affordable sale price tables
+//     types.ts           — inputs, outputs and the choice lists they take
+//     helpers.ts         — small shared helpers
+//     tod.ts             — TOD permits: eligibility, FAR and height
+//     zoning.ts          — base FAR, lot coverage, yards, permit fees
+//     massing.ts         — height step-backs, floor plates, parking podium
+//     pipeline.ts        — income, IRR, soft costs, loans
+//     strategies.ts      — hold and dev flip exits
+//   calc-far-pathway.ts  — the pipeline Standard and Bill 6 share
+//   calc-bill6.ts        — Standard (current zoning, Ord. 26-7)
+//   calc-standard.ts     — Standard before Ord. 26-7
+//   calc-bill7.ts        — Bill 7 (ROH Chapter 32)
+//   calc-tod.ts          — TOD (IPD-T, PD-T, TOD special districts)
+//   calc-h201.ts         — 201H
+//   index.ts             — this file: re-exports and dispatch
 
 import { assertValid, validateInputs } from "../validation";
 import { calcbill6Single } from "./calc-bill6";
@@ -139,13 +150,12 @@ function runSingle(sliders: SliderInputs): ParcelOutput {
     : { ...with_bonus, open_space_bonus: bonus };
 }
 
-const rlvOf = (r: ParcelOutput) =>
-  Number.isFinite(r.rlv) ? r.rlv : -Infinity;
+const rlvOf = (r: ParcelOutput) => (Number.isFinite(r.rlv) ? r.rlv : -Infinity);
 
 /** whether the project without the bonus beats the one with it */
 function prefersWithout(
   with_bonus: ParcelOutput,
-  without_bonus: ParcelOutput
+  without_bonus: ParcelOutput,
 ): boolean {
   const a = rlvOf(with_bonus);
   const b = rlvOf(without_bonus);
@@ -181,7 +191,7 @@ function calcProgram(sliders: SliderInputs): ParcelOutput {
  *  pencils, more units (the two build about the same floor area) */
 function prefersMinFloorArea(
   above: ParcelOutput,
-  by_area: ParcelOutput
+  by_area: ParcelOutput,
 ): boolean {
   if (above.max_units <= 0 || by_area.max_units <= 0)
     return by_area.max_units > above.max_units;

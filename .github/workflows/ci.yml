@@ -16,6 +16,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # code style and the published package, once per run
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      # builds, then checks the package resolves for ESM, CommonJS and
+      # TypeScript consumers (publint, are-the-types-wrong)
+      - run: npm run check:package
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -29,11 +45,12 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit
+      - run: npm run typecheck
       # also writes reports/test-report.html: every test, npm audit and every
       # stored snapshot against the values the code produces now, with a
-      # summary on the run's page. npm audit runs once, on the current LTS
-      - run: npm test
+      # summary on the run's page. npm audit and coverage (which fails under
+      # the thresholds in vitest.config.ts) run once, on the current LTS
+      - run: npm run ${{ matrix.node-version == 24 && 'test:coverage' || 'test' }}
         env:
           REPORT_SECURITY: ${{ matrix.node-version == 24 && '1' || '0' }}
       - run: npm run build
@@ -55,6 +72,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: reports/
+          path: |
+            reports/
+            coverage/
           if-no-files-found: ignore
           retention-days: 30

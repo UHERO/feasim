@@ -36,10 +36,10 @@ import {
 import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
 import { assertValid, validateParcelRun } from "./validation";
 
-// Bill 7's height cap and statutory FAR, defined in calc-shared.ts
+// Bill 7's height cap and statutory FAR, defined in calculations/shared/constants.ts
 export { BILL7_FAR, BILL7_MAX_HEIGHT };
 
-// TOD lists, defined in calc-shared.ts with the model's other choice lists
+// TOD lists, defined in calculations/shared/types.ts with the model's other choice lists
 export { TOD_PRECINCTS, TOD_REGIMES, TOD_TIERS };
 
 /** A real parcel's physical envelope. */
@@ -125,7 +125,7 @@ export function todIneligibleReason(parcel: Parcel): string | null {
 /** null unless housing is not permitted in the zone at this tier */
 export function todNotApplicableReason(
   parcel: Parcel,
-  tier: TodTier
+  tier: TodTier,
 ): string | null {
   if (!INDUSTRIAL_ZONES.includes(parcel.zone_class)) return null;
   // outside the TOD districts nothing lifts Table 21-5.1's bar on housing
@@ -147,10 +147,7 @@ export function todNotApplicableReason(
   return ineligible ? `${needs}: ${ineligible}` : null;
 }
 
-function todEnvelope(
-  parcel: Parcel,
-  opts: TodEnvelopeOpts = {}
-): Envelope {
+function todEnvelope(parcel: Parcel, opts: TodEnvelopeOpts = {}): Envelope {
   const envelope = todTierEnvelope(parcel, opts);
   // § 21-9.100-8(c): the special district's parking placement applies to
   // every lot in it, whatever the tier
@@ -159,10 +156,7 @@ function todEnvelope(
     : envelope;
 }
 
-function todTierEnvelope(
-  parcel: Parcel,
-  opts: TodEnvelopeOpts = {}
-): Envelope {
+function todTierEnvelope(parcel: Parcel, opts: TodEnvelopeOpts = {}): Envelope {
   const tier = opts.tier ?? "base";
   // the zoned height, less what the district's own rules don't allow on this
   // lot (BMX-4 above 350 ft), as in the other pathways. IPD-T approval sets its
@@ -170,7 +164,7 @@ function todTierEnvelope(
   const base_height = zoneHeightCap(
     parcel.zone_class,
     parcel.lot_sqft,
-    parcel.height
+    parcel.height,
   );
 
   if (!(base_height > 0)) {
@@ -209,12 +203,11 @@ function todTierEnvelope(
           lot_sqft: Math.max(parcel.lot_sqft, TOD_MIN_LOT_SQFT),
           slu_urban: true,
         }
-      : parcel
+      : parcel,
   );
   // § 21-9.100-7(c): IMX-1 housing under PD-T is limited to 10 units whether
   // or not the lot can get the tier's permit
-  const pdt_imx1 =
-    parcel.tod_regime === "pdt" && parcel.zone_class === "IMX-1";
+  const pdt_imx1 = parcel.tod_regime === "pdt" && parcel.zone_class === "IMX-1";
   if (reason) {
     return {
       height_limit: base_height,
@@ -287,7 +280,7 @@ function todTierEnvelope(
 
   const plan = todPlanCeiling(
     parcel.station_area ?? null,
-    parcel.tod_precinct ?? "tiz"
+    parcel.tod_precinct ?? "tiz",
   );
   const bonus = opts.density_bonus ?? openSpaceBonus(parcel.zone_class);
   const formula_far = calcFarTod(parcel.zone_class, parcel.lot_sqft, bonus);
@@ -302,7 +295,7 @@ function todTierEnvelope(
     parcel.zone_class,
     parcel.lot_sqft,
     base_height,
-    published ?? undefined
+    published ?? undefined,
   );
 
   return {
@@ -331,7 +324,7 @@ const DEFAULT_HEIGHT = (program: Exclude<ProgramId, "tod">): number =>
 export function pathwayEnvelope(
   program: ProgramId,
   parcel: Parcel,
-  opts: TodEnvelopeOpts = {}
+  opts: TodEnvelopeOpts = {},
 ): Envelope {
   if (program === "tod") return todEnvelope(parcel, opts);
   // the district's own height rules over the map's (BMX-4 above 350 ft only
@@ -339,7 +332,7 @@ export function pathwayEnvelope(
   const height = zoneHeightCap(
     parcel.zone_class,
     parcel.lot_sqft,
-    parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT(program)
+    parcel.height > 0 ? parcel.height : DEFAULT_HEIGHT(program),
   );
   switch (program) {
     // 201H builds on current zoning, so it takes the Ord. 26-7 FAR too
@@ -348,7 +341,7 @@ export function pathwayEnvelope(
       return withOpenSpaceBonus(
         parcel.zone_class,
         height,
-        calcFarBill6(parcel.zone_class)
+        calcFarBill6(parcel.zone_class),
       );
     case "bill7":
       return {
@@ -360,7 +353,7 @@ export function pathwayEnvelope(
       return withOpenSpaceBonus(
         parcel.zone_class,
         height,
-        calcFAR(parcel.zone_class, parcel.lot_sqft)
+        calcFAR(parcel.zone_class, parcel.lot_sqft),
       );
   }
 }
@@ -369,7 +362,7 @@ export function pathwayEnvelope(
 function withOpenSpaceBonus(
   zone_class: string,
   height_limit: number,
-  far: number
+  far: number,
 ): Envelope {
   const bonus = openSpaceBonusOver(zone_class, far);
   return { height_limit, max_far: far + bonus, open_space_bonus: bonus };
@@ -378,10 +371,13 @@ function withOpenSpaceBonus(
 /** Ground the TOD open-space bonus uses, sqft. A number = IPD-T density bonus. */
 export function todOpenSpaceCostSqft(
   parcel: Parcel,
-  opts: TodEnvelopeOpts | number = {}
+  opts: TodEnvelopeOpts | number = {},
 ): number {
   const o = typeof opts === "number" ? { density_bonus: opts } : opts;
-  return ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) / openSpaceRatio(parcel.zone_class);
+  return (
+    ((todEnvelope(parcel, o).open_space_bonus ?? 0) * parcel.lot_sqft) /
+    openSpaceRatio(parcel.zone_class)
+  );
 }
 
 /** Each pathway's default assumptions, all but the parcel's envelope (see
@@ -399,10 +395,10 @@ export function parcelInputs(
   program: ProgramId,
   parcel: Parcel,
   levers: Partial<SliderInputs> = {},
-  opts: TodEnvelopeOpts = {}
+  opts: TodEnvelopeOpts = {},
 ): SliderInputs {
   const set = Object.fromEntries(
-    Object.entries(levers).filter(([, value]) => value !== undefined)
+    Object.entries(levers).filter(([, value]) => value !== undefined),
   ) as Partial<SliderInputs>;
   const envelope = pathwayEnvelope(program, parcel, opts);
   const inputs: SliderInputs = {
@@ -443,7 +439,7 @@ export function calcParcel(
   program: ProgramId,
   parcel: Parcel,
   levers: Partial<SliderInputs> = {},
-  opts: TodEnvelopeOpts = {}
+  opts: TodEnvelopeOpts = {},
 ): ParcelOutput {
   assertValid(validateParcelRun(program, parcel, levers, opts));
   const output = calcSingle(parcelInputs(program, parcel, levers, opts));

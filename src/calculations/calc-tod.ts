@@ -33,11 +33,10 @@ import {
   FINANCING,
   floorPlates,
   frontStripSqft,
-  HOLD,
   adminIncome,
   LOADING,
   lotCoverage,
-  type HoldTaxRule,
+  improvementExemptHoldTax,
   mixFixtureUnits,
   mixRentByAmi,
   mixUnitSize,
@@ -61,11 +60,6 @@ import {
   openSpaceRatio,
 } from "./calc-shared";
 import { TOD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
-
-// 15-year improvement-tax exemption, same hold/flip engine as calc-bill6.ts/
-// calc-standard.ts/calc-h201.ts (see runHoldStrategy's `taxRule` option)
-const TOD_HOLD_TAX_RULE: HoldTaxRule = (year, land_value, assessed_value, tax_rate) =>
-  year <= HOLD.tax_exemption_years ? land_value * tax_rate : assessed_value * tax_rate;
 
 // =========================================================
 // MAIN ENTRY: calcTodSingle
@@ -91,14 +85,16 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   const permitting_months =
     sliders.permitting_months ?? TOD_DEFAULTS.permitting_months;
   const impact_fee_per_unit = sliders.impact_fee ?? TOD_DEFAULTS.impact_fee;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? TOD_DEFAULTS.waivable_fee_basis;
+  const waivable_fee_basis =
+    sliders.waivable_fee_basis ?? TOD_DEFAULTS.waivable_fee_basis;
   // park dedication is only waived under Bill 7 (ROH 43-10.8); every other
   // pathway pays the in-lieu fee unless the caller says otherwise
   const park = sliders.park ?? TOD_DEFAULTS.park;
   const const_months = sliders.const_months || TOD_DEFAULTS.const_months;
   // market projects, property tax included (DEFAULT_INPUTS)
   const opex_ratio = sliders.opex_ratio ?? TOD_DEFAULTS.opex_ratio;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? TOD_DEFAULTS.hard_cost_per_sqft;
+  const hard_cost_per_sqft =
+    sliders.hard_cost_per_sqft ?? TOD_DEFAULTS.hard_cost_per_sqft;
   const parking_ratio = sliders.parking_ratio ?? TOD_DEFAULTS.parking_ratio;
   const setback = sliders.setback ?? TOD_DEFAULTS.setback;
 
@@ -113,7 +109,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   // BMX-4), so it consumes ground
   const open_space_sqft = Math.min(
     lot_sqft,
-    ((sliders.open_space_bonus ?? 0) * lot_sqft) / openSpaceRatio(zone_class)
+    ((sliders.open_space_bonus ?? 0) * lot_sqft) / openSpaceRatio(zone_class),
   );
   const net_lot_sqft = lot_sqft - open_space_sqft;
   // per-storey floor plates
@@ -155,7 +151,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     front_strip_sqft: frontStripSqft(
       lot_sqft,
       setback,
-      sliders.front_no_parking_ft ?? 0
+      sliders.front_no_parking_ft ?? 0,
     ),
     unit_cap: sliders.max_units,
   });
@@ -235,20 +231,20 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     const predev = calcPredevEquity(
       construct_cost,
       permitting_months,
-      equity_amount - land_in_base
+      equity_amount - land_in_base,
     );
 
     const constInt = calcConstructionInterest(
       loan_principal,
       const_months,
-      construction_rate
+      construction_rate,
     );
     const leaseup = calcLeaseupCarry(
       constInt.final_principal,
       rental_units,
       sale_units,
       construction_rate,
-      leaseup_override
+      leaseup_override,
     );
 
     const total_financing_cost =
@@ -301,7 +297,9 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
   const egi = residential_egi + retail_egi;
   // affordable rent income, which grows with ami in a hold
   const affordable_egi =
-    pgi > 0 ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi) : 0;
+    pgi > 0
+      ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi)
+      : 0;
 
   const afd_sales = 0;
   const mkt_sales = 0;
@@ -345,7 +343,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     dev_cost,
     equity,
     ltc_pass.leaseup.final_principal,
-    take_out
+    take_out,
   );
   const rlv_financing_cost = (
     rlv_sizing.dscr_binds ? financeAt(0, rlv_sizing.loan_principal) : ltc_pass
@@ -357,16 +355,12 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     deal_base,
     equity,
     deal_ltc.leaseup.final_principal,
-    take_out
+    take_out,
   );
-  const {
-    equity_amount,
-    predev,
-    leaseup,
-    total_financing_cost,
-  } = sizing.dscr_binds
-    ? financeAt(land_cost_total, sizing.loan_principal)
-    : deal_ltc;
+  const { equity_amount, predev, leaseup, total_financing_cost } =
+    sizing.dscr_binds
+      ? financeAt(land_cost_total, sizing.loan_principal)
+      : deal_ltc;
 
   // 9. DEVELOPER RLV
   const rlv = calcDevRLV(
@@ -377,7 +371,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     lot_sqft,
     total_months,
     sliders.target_return ?? TOD_DEFAULTS.target_return,
-    sliders.profit_margin ?? TOD_DEFAULTS.profit_margin
+    sliders.profit_margin ?? TOD_DEFAULTS.profit_margin,
   );
 
   // =========================================================
@@ -424,7 +418,7 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
           gross_sales,
           affordable_egi,
           round_totals: true,
-          taxRule: TOD_HOLD_TAX_RULE,
+          taxRule: improvementExemptHoldTax,
         });
 
   // calculate ROC and target spread with user inputs
@@ -507,6 +501,6 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     dev_investment_spread: Math.round(_investment_spread * 10000) / 10000,
     dev_target_roc: Math.round(_target_roc * 10000) / 10000,
     dev_is_feasible: _roc >= _target_roc,
-    ...(dev as Partial<ParcelOutput>),
+    ...dev,
   } as ParcelOutput;
 }

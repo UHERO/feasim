@@ -16,11 +16,16 @@ export function readSnapFile(source) {
   const literal = "`((?:\\\\[\\s\\S]|[^`\\\\])*)`";
   const unescape = (s) => s.replace(/\\(`|\\|\$\{)/g, "$1");
   const entry = new RegExp(`^exports\\[${literal}\\] = ${literal};$`, "gm");
-  for (const m of source.matchAll(entry)) entries[unescape(m[1])] = unescape(m[2]);
+  for (const m of source.matchAll(entry))
+    entries[unescape(m[1])] = unescape(m[2]);
   return entries;
 }
 
-const BARE = { undefined: "__undefined__", NaN: "__NaN__", Infinity: "__Infinity__" };
+const BARE = {
+  undefined: "__undefined__",
+  NaN: "__NaN__",
+  Infinity: "__Infinity__",
+};
 
 /** A serialized snapshot value as plain data, or undefined if it can't be read
  *  (the page then compares it line by line). */
@@ -39,7 +44,8 @@ export function parseSnapshotValue(text) {
       // older formats prefix containers: Object { ... }, Array [ ... ]
       if (word === "Object" || word === "Array") json += "";
       else if (word in BARE) json += JSON.stringify(BARE[word]);
-      else if (word === "true" || word === "false" || word === "null") json += word;
+      else if (word === "true" || word === "false" || word === "null")
+        json += word;
       else return undefined;
       i += word.length - 1;
     } else json += c;
@@ -53,17 +59,29 @@ export function parseSnapshotValue(text) {
 
 // ── comparing ─────────────────────────────────────────────────────────────
 
-const ID_KEYS = ["case", "label", "name", "program", "tier", "tmk", "id", "key"];
+const ID_KEYS = [
+  "case",
+  "label",
+  "name",
+  "program",
+  "tier",
+  "tmk",
+  "id",
+  "key",
+];
 
 /** how an array element is named in a path: by its identifying fields where
  *  they tell the elements apart, else by position */
 function elementLabels(array) {
   const labels = array.map((v) => {
     if (!v || typeof v !== "object" || Array.isArray(v)) return null;
-    const ids = ID_KEYS.filter((k) => typeof v[k] === "string" || typeof v[k] === "number");
+    const ids = ID_KEYS.filter(
+      (k) => typeof v[k] === "string" || typeof v[k] === "number",
+    );
     return ids.length ? ids.map((k) => `${k}=${v[k]}`).join(", ") : null;
   });
-  const unique = labels.every((l) => l !== null) && new Set(labels).size === labels.length;
+  const unique =
+    labels.every((l) => l !== null) && new Set(labels).size === labels.length;
   return unique ? labels : array.map((_, i) => String(i));
 }
 
@@ -91,7 +109,8 @@ export function compareSnapshots(beforeText, afterText) {
     const b = afterText.split("\n");
     const changes = [];
     for (let i = 0; i < Math.max(a.length, b.length); i++)
-      if (a[i] !== b[i]) changes.push({ path: `line ${i + 1}`, before: a[i], after: b[i] });
+      if (a[i] !== b[i])
+        changes.push({ path: `line ${i + 1}`, before: a[i], after: b[i] });
     return { compared: Math.max(a.length, b.length), changes, parsed: false };
   }
   const fb = flatten(before);
@@ -100,14 +119,25 @@ export function compareSnapshots(beforeText, afterText) {
   for (const path of new Set([...fb.keys(), ...fa.keys()])) {
     const b = fb.get(path);
     const a = fa.get(path);
-    if (!fb.has(path)) changes.push({ path, before: undefined, after: a, kind: "added" });
-    else if (!fa.has(path)) changes.push({ path, before: b, after: undefined, kind: "removed" });
-    else if (!Object.is(a, b)) changes.push({ path, before: b, after: a, kind: "changed" });
+    if (!fb.has(path))
+      changes.push({ path, before: undefined, after: a, kind: "added" });
+    else if (!fa.has(path))
+      changes.push({ path, before: b, after: undefined, kind: "removed" });
+    else if (!Object.is(a, b))
+      changes.push({ path, before: b, after: a, kind: "changed" });
   }
-  return { compared: new Set([...fb.keys(), ...fa.keys()]).size, changes, parsed: true };
+  return {
+    compared: new Set([...fb.keys(), ...fa.keys()]).size,
+    changes,
+    parsed: true,
+  };
 }
 
-const fieldOf = (path) => path.replace(/\[[^\]]*\]/g, "").split(".").pop() || path;
+const fieldOf = (path) =>
+  path
+    .replace(/\[[^\]]*\]/g, "")
+    .split(".")
+    .pop() || path;
 const pctChange = (b, a) => (b === 0 ? null : ((a - b) / Math.abs(b)) * 100);
 
 /** numeric changes grouped by field name, largest share of changes first */
@@ -117,7 +147,13 @@ export function fieldSummary(snapshots) {
     for (const c of s.changes ?? []) {
       if (typeof c.before !== "number" || typeof c.after !== "number") continue;
       const f = fieldOf(c.path);
-      const e = byField.get(f) ?? { field: f, count: 0, up: 0, down: 0, pcts: [] };
+      const e = byField.get(f) ?? {
+        field: f,
+        count: 0,
+        up: 0,
+        down: 0,
+        pcts: [],
+      };
       e.count++;
       c.after > c.before ? e.up++ : e.down++;
       const p = pctChange(c.before, c.after);
@@ -127,7 +163,9 @@ export function fieldSummary(snapshots) {
   return [...byField.values()]
     .map((e) => ({
       ...e,
-      meanPct: e.pcts.length ? e.pcts.reduce((s, p) => s + p, 0) / e.pcts.length : null,
+      meanPct: e.pcts.length
+        ? e.pcts.reduce((s, p) => s + p, 0) / e.pcts.length
+        : null,
       maxAbsPct: e.pcts.length ? Math.max(...e.pcts.map(Math.abs)) : null,
     }))
     .sort((x, y) => y.count - x.count);
@@ -174,7 +212,8 @@ const METRIC_KEYS = new Set(METRICS.map(([k]) => k));
 function pickMetrics(obj) {
   const cells = {};
   for (const [k, v] of Object.entries(obj ?? {}))
-    if (METRIC_KEYS.has(k) && (typeof v === "number" || typeof v === "string")) cells[k] = v;
+    if (METRIC_KEYS.has(k) && (typeof v === "number" || typeof v === "string"))
+      cells[k] = v;
   return cells;
 }
 
@@ -187,7 +226,12 @@ function recordLabel(r) {
   if (r.tier != null) parts.push(`tier ${r.tier}`);
   const p = r.parcel ?? (r.tmk != null ? r : null);
   if (p?.tmk != null) {
-    const about = [p.zone_class, p.lot_sqft != null && `${Number(p.lot_sqft).toLocaleString("en-US")} sq ft`, p.height != null && `${p.height} ft`].filter(Boolean);
+    const about = [
+      p.zone_class,
+      p.lot_sqft != null &&
+        `${Number(p.lot_sqft).toLocaleString("en-US")} sq ft`,
+      p.height != null && `${p.height} ft`,
+    ].filter(Boolean);
     parts.push(`TMK ${p.tmk}${about.length ? ` (${about.join(", ")})` : ""}`);
   }
   if (r.setting != null) parts.push(String(r.setting));
@@ -198,15 +242,29 @@ function recordLabel(r) {
 export function resultRows(value) {
   const rows = [];
   const add = (label, cells, totals = false) => {
-    if (Object.keys(cells).length) rows.push({ label: label || "Result", cells, totals });
+    if (Object.keys(cells).length)
+      rows.push({ label: label || "Result", cells, totals });
   };
   const visit = (v, label) => {
     if (Array.isArray(v)) {
-      v.forEach((x, i) => visit(x, [label, recordLabel(x) ?? `#${i + 1}`].filter(Boolean).join(" · ")));
+      v.forEach((x, i) =>
+        visit(
+          x,
+          [label, recordLabel(x) ?? `#${i + 1}`].filter(Boolean).join(" · "),
+        ),
+      );
     } else if (v && typeof v === "object") {
-      if (v.output && typeof v.output === "object") add(label, { ...pickMetrics(v.output), ...pickMetrics({ level: v.level }) });
+      if (v.output && typeof v.output === "object")
+        add(label, {
+          ...pickMetrics(v.output),
+          ...pickMetrics({ level: v.level }),
+        });
       else if (v.totals && typeof v.totals === "object") {
-        add([label, "totals"].filter(Boolean).join(" · "), { ...pickMetrics(v.totals), ...pickMetrics(v.status) }, true);
+        add(
+          [label, "totals"].filter(Boolean).join(" · "),
+          { ...pickMetrics(v.totals), ...pickMetrics(v.status) },
+          true,
+        );
         if (Array.isArray(v.parcels)) visit(v.parcels, label);
       } else add(label, pickMetrics(v));
     }
@@ -225,14 +283,21 @@ export function resultRows(value) {
 function fmtMetric(v, format) {
   if (typeof v !== "number") return esc(v ?? "—");
   if (!Number.isFinite(v)) return String(v);
-  const money = (x, d) => `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+  const money = (x, d) =>
+    `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
   switch (format) {
-    case "int": return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    case "usd": return money(v, 0);
-    case "usd2": return money(v, 2);
-    case "pct": return `${(v * 100).toFixed(2)}%`;
-    case "x": return `${v.toFixed(2)}×`;
-    default: return String(v);
+    case "int":
+      return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    case "usd":
+      return money(v, 0);
+    case "usd2":
+      return money(v, 2);
+    case "pct":
+      return `${(v * 100).toFixed(2)}%`;
+    case "x":
+      return `${v.toFixed(2)}×`;
+    default:
+      return String(v);
   }
 }
 
@@ -242,19 +307,38 @@ function resultsTable(beforeRows, afterRows) {
   const rows = afterRows ?? beforeRows ?? [];
   if (!rows.length) return "";
   const before = new Map((beforeRows ?? []).map((r) => [r.label, r.cells]));
-  const cols = METRICS.filter(([k]) => rows.some((r) => k in r.cells) || (beforeRows ?? []).some((r) => k in r.cells));
+  const cols = METRICS.filter(
+    ([k]) =>
+      rows.some((r) => k in r.cells) ||
+      (beforeRows ?? []).some((r) => k in r.cells),
+  );
   const body = rows
     .map((r) => {
       const old = before.get(r.label);
       const cells = cols
         .map(([k, , format]) => {
           const v = r.cells[k];
-          const shown = format === "level" && typeof v === "string" ? levelBadge(v) : fmtMetric(v, format);
+          const shown =
+            format === "level" && typeof v === "string"
+              ? levelBadge(v)
+              : fmtMetric(v, format);
           const b = old?.[k];
-          if (!old || Object.is(b, v) || (b === undefined && v === undefined)) return `<td class="num">${shown}</td>`;
-          const pct = typeof b === "number" && typeof v === "number" ? pctChange(b, v) : null;
-          const dir = typeof b === "number" && typeof v === "number" ? (v > b ? "up" : "down") : "chg";
-          const was = format === "level" && typeof b === "string" ? esc(b) : fmtMetric(b, format);
+          if (!old || Object.is(b, v) || (b === undefined && v === undefined))
+            return `<td class="num">${shown}</td>`;
+          const pct =
+            typeof b === "number" && typeof v === "number"
+              ? pctChange(b, v)
+              : null;
+          const dir =
+            typeof b === "number" && typeof v === "number"
+              ? v > b
+                ? "up"
+                : "down"
+              : "chg";
+          const was =
+            format === "level" && typeof b === "string"
+              ? esc(b)
+              : fmtMetric(b, format);
           return `<td class="num moved ${dir}">${shown}<small>was ${was}${pct === null ? "" : `, ${fmtPct(pct)}`}</small></td>`;
         })
         .join("");
@@ -268,26 +352,41 @@ function resultsTable(beforeRows, afterRows) {
 function snapshotTotals(rows) {
   // a snapshot of totals only (one per TOD tier) counts each as a case
   const onlyTotals = rows.every((r) => r.totals);
-  const totals = onlyTotals ? undefined : rows.find((r) => r.totals && r.cells.units != null);
+  const totals = onlyTotals
+    ? undefined
+    : rows.find((r) => r.totals && r.cells.units != null);
   const cases = onlyTotals ? rows : rows.filter((r) => !r.totals);
-  const units = totals ? totals.cells.units : cases.reduce((n, r) => n + (r.cells.max_units ?? r.cells.units ?? 0), 0);
+  const units = totals
+    ? totals.cells.units
+    : cases.reduce((n, r) => n + (r.cells.max_units ?? r.cells.units ?? 0), 0);
   const levels = { strong: 0, marginal: 0, poor: 0 };
   if (totals) for (const k in levels) levels[k] = totals.cells[k] ?? 0;
-  else if (onlyTotals) for (const r of cases) for (const k in levels) levels[k] += r.cells[k] ?? 0;
-  else for (const r of cases) if (r.cells.level in levels) levels[r.cells.level]++;
+  else if (onlyTotals)
+    for (const r of cases) for (const k in levels) levels[k] += r.cells[k] ?? 0;
+  else
+    for (const r of cases) if (r.cells.level in levels) levels[r.cells.level]++;
   return { cases: cases.length, units, ...levels };
 }
 
-const TOTAL_COLS = [["cases", "Cases"], ["units", "Units"], ["strong", "Strong"], ["marginal", "Marginal"], ["poor", "Poor"]];
+const TOTAL_COLS = [
+  ["cases", "Cases"],
+  ["units", "Units"],
+  ["strong", "Strong"],
+  ["marginal", "Marginal"],
+  ["poor", "Poor"],
+];
 
 /** the totals cells of a snapshot's row, with the old value where one moved */
 function totalsCells(s) {
   const rows = s.afterRows ?? s.beforeRows;
-  if (!rows?.length) return TOTAL_COLS.map(() => `<span class="num">—</span>`).join("");
+  if (!rows?.length)
+    return TOTAL_COLS.map(() => `<span class="num">—</span>`).join("");
   const a = snapshotTotals(rows);
-  const b = s.status === "changed" && s.beforeRows ? snapshotTotals(s.beforeRows) : {};
+  const b =
+    s.status === "changed" && s.beforeRows ? snapshotTotals(s.beforeRows) : {};
   return TOTAL_COLS.map(([k]) => {
-    if (b[k] === undefined || b[k] === a[k]) return `<span class="num">${fmtMetric(a[k], "int")}</span>`;
+    if (b[k] === undefined || b[k] === a[k])
+      return `<span class="num">${fmtMetric(a[k], "int")}</span>`;
     const p = pctChange(b[k], a[k]);
     return `<span class="num moved ${a[k] > b[k] ? "up" : "down"}">${fmtMetric(a[k], "int")}<small>was ${fmtMetric(b[k], "int")}${p === null ? "" : `, ${fmtPct(p)}`}</small></span>`;
   }).join("");
@@ -296,19 +395,37 @@ function totalsCells(s) {
 // ── rendering ─────────────────────────────────────────────────────────────
 
 export const esc = (v) =>
-  String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const show = (v) => (v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v));
-const fmtPct = (p) => (p === null ? "—" : `${p > 0 ? "+" : ""}${p.toFixed(2)}%`);
+  String(v).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const show = (v) =>
+  v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v);
+const fmtPct = (p) =>
+  p === null ? "—" : `${p > 0 ? "+" : ""}${p.toFixed(2)}%`;
 const MAX_ROWS = 1000;
 
 function changeRows(changes) {
   return changes
     .slice(0, MAX_ROWS)
     .map((c) => {
-      const numeric = typeof c.before === "number" && typeof c.after === "number";
+      const numeric =
+        typeof c.before === "number" && typeof c.after === "number";
       const delta = numeric ? c.after - c.before : null;
       const pct = numeric ? pctChange(c.before, c.after) : null;
-      const cls = c.kind === "added" ? "add" : c.kind === "removed" ? "del" : delta > 0 ? "up" : delta < 0 ? "down" : "";
+      const cls =
+        c.kind === "added"
+          ? "add"
+          : c.kind === "removed"
+            ? "del"
+            : delta > 0
+              ? "up"
+              : delta < 0
+                ? "down"
+                : "";
       return `<tr class="${cls}"><td class="path">${esc(c.path)}</td><td class="num">${esc(show(c.before))}</td><td class="num">${esc(show(c.after))}</td><td class="num">${delta === null ? "—" : esc(`${delta > 0 ? "+" : ""}${+delta.toPrecision(10)}`)}</td><td class="num">${fmtPct(pct)}</td></tr>`;
     })
     .join("");
@@ -318,19 +435,44 @@ function changeRows(changes) {
  *  compared? }, status one of match, changed, added, removed, not run.
  *  `cards` go before the snapshot cards, and `prelude` (HTML: the notable
  *  results, tests and security checks) before the snapshot sections. */
-export function renderReport({ title, subtitle, snapshots: input, notes = [], cards: lead = [], prelude = "", header = "" }) {
+export function renderReport({
+  title,
+  subtitle,
+  snapshots: input,
+  notes = [],
+  cards: lead = [],
+  prelude = "",
+  header = "",
+}) {
   // each snapshot's key results, before and after (`before` and `after` are
   // the serialized values; a snapshot that matched passes the same for both)
   const rowsOf = (text) => {
     const v = text === undefined ? undefined : parseSnapshotValue(text);
     return v === undefined ? undefined : resultRows(v);
   };
-  const snapshots = input.map((s) => ({ ...s, beforeRows: rowsOf(s.before), afterRows: rowsOf(s.after) }));
+  const snapshots = input.map((s) => ({
+    ...s,
+    beforeRows: rowsOf(s.before),
+    afterRows: rowsOf(s.after),
+  }));
   const count = (s) => snapshots.filter((x) => x.status === s).length;
-  const changedValues = snapshots.reduce((n, s) => n + (s.changes?.length ?? 0), 0);
+  const changedValues = snapshots.reduce(
+    (n, s) => n + (s.changes?.length ?? 0),
+    0,
+  );
   const fields = fieldSummary(snapshots);
-  const statusOrder = { changed: 0, added: 1, removed: 2, "not run": 3, match: 4 };
-  const sorted = [...snapshots].sort((a, b) => statusOrder[a.status] - statusOrder[b.status] || a.file.localeCompare(b.file));
+  const statusOrder = {
+    changed: 0,
+    added: 1,
+    removed: 2,
+    "not run": 3,
+    match: 4,
+  };
+  const sorted = [...snapshots].sort(
+    (a, b) =>
+      statusOrder[a.status] - statusOrder[b.status] ||
+      a.file.localeCompare(b.file),
+  );
   const cards = [
     ...lead,
     ["Snapshots", snapshots.length],
@@ -344,11 +486,21 @@ export function renderReport({ title, subtitle, snapshots: input, notes = [], ca
   const sections = sorted
     .map((s) => {
       const n = s.changes?.length ?? 0;
-      const results = resultsTable(s.status === "changed" ? s.beforeRows : undefined, s.afterRows ?? s.beforeRows);
+      const results = resultsTable(
+        s.status === "changed" ? s.beforeRows : undefined,
+        s.afterRows ?? s.beforeRows,
+      );
       const status =
         s.status === "changed"
           ? `${n} of ${s.compared} values changed${s.parsed === false ? " (compared line by line)" : ""}; moved results are highlighted.`
-          : { match: "Every value matches the stored snapshot.", added: "New snapshot: nothing to compare against.", removed: "This snapshot no longer exists; its last results are shown.", "not run": "Its test didn't run, so these are the stored results, unchecked." }[s.status];
+          : {
+              match: "Every value matches the stored snapshot.",
+              added: "New snapshot: nothing to compare against.",
+              removed:
+                "This snapshot no longer exists; its last results are shown.",
+              "not run":
+                "Its test didn't run, so these are the stored results, unchecked.",
+            }[s.status];
       const changes =
         s.status === "changed"
           ? `<details class="all"><summary>Every changed field (${n}${n > MAX_ROWS ? `; the first ${MAX_ROWS} shown` : ""})</summary>
@@ -358,7 +510,8 @@ export function renderReport({ title, subtitle, snapshots: input, notes = [], ca
       return `<details class="snap ${s.status.replace(" ", "-")}"${s.status === "changed" ? " open" : ""}><summary class="row"><span class="name"><span class="badge">${esc(s.status)}</span> ${esc(s.key.replace(/ 1$/, ""))}<small>${esc(s.file)}</small></span>${totalsCells(s)}<span class="num${n ? " n" : ""}">${n}</span></summary>${body}</details>`;
     })
     .join("\n");
-  const fieldRow = (f) => `<tr><td class="path">${esc(f.field)}</td><td class="num">${f.count}</td><td class="num">${f.up}</td><td class="num">${f.down}</td><td class="num">${fmtPct(f.meanPct)}</td><td class="num">${f.maxAbsPct === null ? "—" : `${f.maxAbsPct.toFixed(2)}%`}</td></tr>`;
+  const fieldRow = (f) =>
+    `<tr><td class="path">${esc(f.field)}</td><td class="num">${f.count}</td><td class="num">${f.up}</td><td class="num">${f.down}</td><td class="num">${fmtPct(f.meanPct)}</td><td class="num">${f.maxAbsPct === null ? "—" : `${f.maxAbsPct.toFixed(2)}%`}</td></tr>`;
   const fieldHead = `<thead><tr><th>Field</th><th>Changed</th><th>Up</th><th>Down</th><th>Mean %</th><th>Largest %</th></tr></thead>`;
   const TOP_FIELDS = 15;
   const fieldTable = fields.length
@@ -425,13 +578,24 @@ export function renderMarkdown({ title, snapshots }) {
     lines.push(`All ${snapshots.length} snapshots unchanged.`);
     return lines.join("\n");
   }
-  lines.push(`${changed.length} of ${snapshots.length} snapshots changed (${values} values).`, "");
+  lines.push(
+    `${changed.length} of ${snapshots.length} snapshots changed (${values} values).`,
+    "",
+  );
   const fields = fieldSummary(snapshots).slice(0, 15);
   if (fields.length) {
-    lines.push("| Field | Changed | Up | Down | Mean % |", "| --- | ---: | ---: | ---: | ---: |");
-    for (const f of fields) lines.push(`| \`${f.field}\` | ${f.count} | ${f.up} | ${f.down} | ${fmtPct(f.meanPct)} |`);
+    lines.push(
+      "| Field | Changed | Up | Down | Mean % |",
+      "| --- | ---: | ---: | ---: | ---: |",
+    );
+    for (const f of fields)
+      lines.push(
+        `| \`${f.field}\` | ${f.count} | ${f.up} | ${f.down} | ${fmtPct(f.meanPct)} |`,
+      );
   }
-  for (const s of snapshots.filter((x) => x.status === "added" || x.status === "removed"))
+  for (const s of snapshots.filter(
+    (x) => x.status === "added" || x.status === "removed",
+  ))
     lines.push(`- ${s.status}: ${s.file} › ${s.key}`);
   return lines.join("\n");
 }

@@ -54,8 +54,9 @@ function summary(r: ParcelOutput) {
 }
 
 function totals(rows: ReturnType<typeof summary>[]) {
-  const sum = (key: "units" | "affordable" | "stalls" | "loading" | "bicycle") =>
-    rows.reduce((s, r) => s + r[key], 0);
+  const sum = (
+    key: "units" | "affordable" | "stalls" | "loading" | "bicycle",
+  ) => rows.reduce((s, r) => s + r[key], 0);
   const levels = { poor: 0, marginal: 0, strong: 0 };
   for (const r of rows) levels[r.level]++;
   return {
@@ -71,24 +72,37 @@ function totals(rows: ReturnType<typeof summary>[]) {
 
 describe("gauge sample", () => {
   it("covers every pathway, zone and flag the gauge maps", () => {
-    for (const program of PROGRAMS) expect(SAMPLE[program].length, program).toBeGreaterThan(20);
+    for (const program of PROGRAMS)
+      expect(SAMPLE[program].length, program).toBeGreaterThan(20);
     const zones = new Set(SAMPLE.bill6.map((p) => p.zone_class));
-    for (const zone of ["A-1", "A-2", "AMX-2", "BMX-3", "BMX-4"]) expect(zones).toContain(zone);
+    for (const zone of ["A-1", "A-2", "AMX-2", "BMX-3", "BMX-4"])
+      expect(zones).toContain(zone);
     expect(SAMPLE.bill6.some((p) => p.parking_exempt)).toBe(true);
     expect(SAMPLE.bill6.some((p) => !p.parking_exempt)).toBe(true);
     const tod = SAMPLE.tod;
     expect(tod.some((p) => p.tod_regime === "pdt")).toBe(true);
     expect(tod.some((p) => p.tod_regime === "ipdt")).toBe(true);
     expect(tod.some((p) => p.tod_map_bonus_height !== undefined)).toBe(true);
-    expect(tod.some((p) => p.station_area === "East Kapolei" && p.tod_regime === "pdt")).toBe(true);
+    expect(
+      tod.some(
+        (p) => p.station_area === "East Kapolei" && p.tod_regime === "pdt",
+      ),
+    ).toBe(true);
     // the TOD station areas hold no I-1 parcels
-    for (const zone of ["I-2", "I-3", "IMX-1"]) expect(tod.some((p) => p.zone_class === zone), zone).toBe(true);
+    for (const zone of ["I-2", "I-3", "IMX-1"])
+      expect(
+        tod.some((p) => p.zone_class === zone),
+        zone,
+      ).toBe(true);
   });
 });
 
 describe.each(PROGRAMS)("gauge: %s", (program) => {
   const parcels = SAMPLE[program];
-  const results = parcels.map((parcel) => ({ parcel, r: calcParcel(program, parcel) }));
+  const results = parcels.map((parcel) => ({
+    parcel,
+    r: calcParcel(program, parcel),
+  }));
 
   it("returns whole, consistent unit counts for every parcel", () => {
     for (const { parcel, r } of results) {
@@ -107,12 +121,20 @@ describe.each(PROGRAMS)("gauge: %s", (program) => {
 
   it("splits the stalls and bicycle spaces without losing any", () => {
     for (const { parcel, r } of results) {
-      const where = (r.surface_stalls ?? 0) + (r.ground_floor_stalls ?? 0) + (r.podium_stalls ?? 0);
+      const where =
+        (r.surface_stalls ?? 0) +
+        (r.ground_floor_stalls ?? 0) +
+        (r.podium_stalls ?? 0);
       expect(where, parcel.tmk).toBe(r.parking_stalls);
       // a surface lot means no parking inside the building
-      if ((r.surface_stalls ?? 0) > 0) expect(where - (r.surface_stalls ?? 0), parcel.tmk).toBe(0);
-      if ((r.podium_stalls ?? 0) > 0) expect(r.podium_levels, parcel.tmk).toBeGreaterThan(0);
-      expect((r.bicycle_short_term ?? 0) + (r.bicycle_long_term ?? 0), parcel.tmk).toBe(r.bicycle_spaces ?? 0);
+      if ((r.surface_stalls ?? 0) > 0)
+        expect(where - (r.surface_stalls ?? 0), parcel.tmk).toBe(0);
+      if ((r.podium_stalls ?? 0) > 0)
+        expect(r.podium_levels, parcel.tmk).toBeGreaterThan(0);
+      expect(
+        (r.bicycle_short_term ?? 0) + (r.bicycle_long_term ?? 0),
+        parcel.tmk,
+      ).toBe(r.bicycle_spaces ?? 0);
     }
   });
 
@@ -120,7 +142,10 @@ describe.each(PROGRAMS)("gauge: %s", (program) => {
     for (const { parcel, r } of results) {
       if (r.max_units === 0) continue;
       const { total, ...items } = r.soft_cost_breakdown!;
-      expect(Object.values(items).reduce((sum, v) => sum + v, 0), parcel.tmk).toBeCloseTo(total, 6);
+      expect(
+        Object.values(items).reduce((sum, v) => sum + v, 0),
+        parcel.tmk,
+      ).toBeCloseTo(total, 6);
       // Bill 7, TOD and 201H round soft_cost to the dollar
       expect(Math.abs(total - r.soft_cost), parcel.tmk).toBeLessThan(1);
     }
@@ -130,21 +155,28 @@ describe.each(PROGRAMS)("gauge: %s", (program) => {
     for (const { parcel, r } of results) {
       const env = pathwayEnvelope(program, parcel);
       expect(r.height_limit, parcel.tmk).toBe(env.height_limit);
-      if (program === "bill7") expect(r.height_limit, parcel.tmk).toBeLessThanOrEqual(BILL7_MAX_HEIGHT);
+      if (program === "bill7")
+        expect(r.height_limit, parcel.tmk).toBeLessThanOrEqual(
+          BILL7_MAX_HEIGHT,
+        );
     }
   });
 
   it("never builds above the height limit", () => {
     for (const { parcel, r } of results) {
       expect(r.built_height, parcel.tmk).toBeLessThanOrEqual(r.height_limit);
-      expect(r.built_floors, parcel.tmk).toBeGreaterThanOrEqual(r.podium_levels);
-      if (r.max_units > 0) expect(r.built_floors, parcel.tmk).toBeGreaterThan(0);
+      expect(r.built_floors, parcel.tmk).toBeGreaterThanOrEqual(
+        r.podium_levels,
+      );
+      if (r.max_units > 0)
+        expect(r.built_floors, parcel.tmk).toBeGreaterThan(0);
     }
   });
 
   it("places no loading on lots of 7,500 sqft or less", () => {
     for (const { parcel, r } of results)
-      if (parcel.lot_sqft <= LOADING.min_lot_sqft) expect(r.loading_spaces ?? 0, parcel.tmk).toBe(0);
+      if (parcel.lot_sqft <= LOADING.min_lot_sqft)
+        expect(r.loading_spaces ?? 0, parcel.tmk).toBe(0);
   });
 
   it("matches the snapshot", () => {
@@ -162,7 +194,9 @@ describe("gauge: Article 6 parking on real parcels", () => {
     it(`${program}: the default ratio builds stalls on exempt parcels too`, () => {
       for (const parcel of SAMPLE[program]) {
         const r = calcParcel(program, parcel);
-        expect(r.parking_stalls, parcel.tmk).toBe(roundHalfUp(DEFAULT_INPUTS[program].parking_ratio! * r.max_units));
+        expect(r.parking_stalls, parcel.tmk).toBe(
+          roundHalfUp(DEFAULT_INPUTS[program].parking_ratio! * r.max_units),
+        );
       }
     });
 
@@ -172,14 +206,18 @@ describe("gauge: Article 6 parking on real parcels", () => {
       let required = 0;
       for (const parcel of SAMPLE[program]) {
         const r = article6(program, parcel);
-        expect(parcelInputs(program, parcel).parking_exempt, parcel.tmk).toBe(parcel.parking_exempt);
+        expect(parcelInputs(program, parcel).parking_exempt, parcel.tmk).toBe(
+          parcel.parking_exempt,
+        );
         if (parcel.parking_exempt) {
           exempt++;
           expect(r.parking_stalls, parcel.tmk).toBe(0);
         } else {
           required++;
           // no retail by default, so no joint-use reduction
-          expect(r.parking_stalls, parcel.tmk).toBe(roundHalfUp(ratio * r.max_units));
+          expect(r.parking_stalls, parcel.tmk).toBe(
+            roundHalfUp(ratio * r.max_units),
+          );
         }
       }
       expect(exempt).toBeGreaterThan(0);
@@ -208,8 +246,11 @@ describe("gauge: Article 6 parking on real parcels", () => {
   it("a stall minimum never adds units", () => {
     for (const program of ["bill6", "standard", "h201"] as const)
       for (const parcel of SAMPLE[program].filter((p) => !p.parking_exempt))
-        expect(article6(program, parcel).max_units, parcel.tmk).toBeLessThanOrEqual(
-          article6(program, { ...parcel, parking_exempt: true }).max_units
+        expect(
+          article6(program, parcel).max_units,
+          parcel.tmk,
+        ).toBeLessThanOrEqual(
+          article6(program, { ...parcel, parking_exempt: true }).max_units,
         );
   });
 });
@@ -222,7 +263,7 @@ describe("gauge: TOD on real parcels", () => {
       for (const tier of TIERS) {
         const inputs = parcelInputs("tod", parcel, {}, { tier });
         expect(inputs.front_no_parking_ft, `${parcel.tmk} ${tier}`).toBe(
-          parcel.tod_regime === "pdt" ? PDT_FRONT_NO_PARKING_FT : undefined
+          parcel.tod_regime === "pdt" ? PDT_FRONT_NO_PARKING_FT : undefined,
         );
       }
   });
@@ -231,39 +272,61 @@ describe("gauge: TOD on real parcels", () => {
     let checked = 0;
     for (const parcel of tod.filter((p) => INDUSTRIAL.includes(p.zone_class))) {
       const env = pathwayEnvelope("tod", parcel, { tier: "base" });
-      const eligible = pathwayEnvelope("tod", parcel, { tier: "with_benefits" }).status;
+      const eligible = pathwayEnvelope("tod", parcel, {
+        tier: "with_benefits",
+      }).status;
       if (eligible === "ineligible") continue; // fails a § 21-9.100-5(b) gate
       checked++;
-      expect(env.status, `${parcel.tmk} ${parcel.zone_class}`).toBe("not_applicable");
+      expect(env.status, `${parcel.tmk} ${parcel.zone_class}`).toBe(
+        "not_applicable",
+      );
       expect(env.status_reason, parcel.tmk).toBeTruthy();
       // I-2 and I-3 do not permit housing under PD-T at any tier
       if (parcel.tod_regime === "pdt" && parcel.zone_class !== "IMX-1")
-        for (const tier of TIERS) expect(pathwayEnvelope("tod", parcel, { tier }).status).toBe("not_applicable");
+        for (const tier of TIERS)
+          expect(pathwayEnvelope("tod", parcel, { tier }).status).toBe(
+            "not_applicable",
+          );
     }
     expect(checked).toBeGreaterThan(20);
   });
 
   it("builds no housing on IPD-T industrial lots that can't be approved", () => {
     const lots = tod.filter(
-      (p) => p.tod_regime === "ipdt" && INDUSTRIAL.includes(p.zone_class) && todIneligibleReason(p) !== null
+      (p) =>
+        p.tod_regime === "ipdt" &&
+        INDUSTRIAL.includes(p.zone_class) &&
+        todIneligibleReason(p) !== null,
     );
     expect(lots.length).toBeGreaterThan(0);
     for (const parcel of lots)
       for (const tier of TIERS) {
-        expect(pathwayEnvelope("tod", parcel, { tier }).status, `${parcel.tmk} ${tier}`).not.toBe("ineligible");
-        expect(calcParcel("tod", parcel, {}, { tier }).max_units, `${parcel.tmk} ${tier}`).toBe(0);
+        expect(
+          pathwayEnvelope("tod", parcel, { tier }).status,
+          `${parcel.tmk} ${tier}`,
+        ).not.toBe("ineligible");
+        expect(
+          calcParcel("tod", parcel, {}, { tier }).max_units,
+          `${parcel.tmk} ${tier}`,
+        ).toBe(0);
       }
   });
 
   it("caps IMX-1 under PD-T at the unit limit", () => {
-    const imx = tod.filter((p) => p.zone_class === "IMX-1" && p.tod_regime === "pdt");
+    const imx = tod.filter(
+      (p) => p.zone_class === "IMX-1" && p.tod_regime === "pdt",
+    );
     expect(imx.length).toBeGreaterThan(0);
     for (const parcel of imx)
       for (const tier of TIERS) {
         const env = pathwayEnvelope("tod", parcel, { tier });
         // no housing at base, 10 units at every tier above it
-        expect(env.max_units, `${parcel.tmk} ${tier}`).toBe(tier === "base" ? 0 : IMX1_PDT_MAX_UNITS);
-        expect(calcParcel("tod", parcel, {}, { tier }).max_units).toBeLessThanOrEqual(IMX1_PDT_MAX_UNITS);
+        expect(env.max_units, `${parcel.tmk} ${tier}`).toBe(
+          tier === "base" ? 0 : IMX1_PDT_MAX_UNITS,
+        );
+        expect(
+          calcParcel("tod", parcel, {}, { tier }).max_units,
+        ).toBeLessThanOrEqual(IMX1_PDT_MAX_UNITS);
       }
   });
 
@@ -271,8 +334,14 @@ describe("gauge: TOD on real parcels", () => {
     for (const parcel of tod)
       for (const tier of TIERS) {
         const env = pathwayEnvelope("tod", parcel, { tier });
-        expect(["eligible", "ineligible", "not_modeled", "not_applicable"]).toContain(env.status);
-        if (env.status !== "eligible") expect(env.status_reason, `${parcel.tmk} ${tier}`).toBeTruthy();
+        expect([
+          "eligible",
+          "ineligible",
+          "not_modeled",
+          "not_applicable",
+        ]).toContain(env.status);
+        if (env.status !== "eligible")
+          expect(env.status_reason, `${parcel.tmk} ${tier}`).toBeTruthy();
       }
   });
 
@@ -291,15 +360,25 @@ describe("gauge: TOD on real parcels", () => {
     for (const parcel of tod.filter((p) => p.tod_regime === "pdt"))
       for (const tier of ["minor_sd", "major_sd", "with_benefits"] as const) {
         const strict = pathwayEnvelope("tod", parcel, { tier });
-        const generous = pathwayEnvelope("tod", parcel, { tier, generous_height: true });
-        expect(generous.height_limit, `${parcel.tmk} ${tier}`).toBeGreaterThanOrEqual(strict.height_limit);
+        const generous = pathwayEnvelope("tod", parcel, {
+          tier,
+          generous_height: true,
+        });
+        expect(
+          generous.height_limit,
+          `${parcel.tmk} ${tier}`,
+        ).toBeGreaterThanOrEqual(strict.height_limit);
       }
   });
 
   it("matches the snapshot at every tier", () => {
     const rows = TIERS.map((tier) => {
-      const eligible = tod.filter((p) => pathwayEnvelope("tod", p, { tier }).status === "eligible");
-      const results = eligible.map((p) => summary(calcParcel("tod", p, {}, { tier })));
+      const eligible = tod.filter(
+        (p) => pathwayEnvelope("tod", p, { tier }).status === "eligible",
+      );
+      const results = eligible.map((p) =>
+        summary(calcParcel("tod", p, {}, { tier })),
+      );
       const status: Record<string, number> = {};
       for (const p of tod) {
         const s = pathwayEnvelope("tod", p, { tier }).status ?? "eligible";

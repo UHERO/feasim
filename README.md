@@ -21,7 +21,7 @@ npm install @uhero/feasim
 Or with another package manager: `yarn add @uhero/feasim`, `pnpm add @uhero/feasim` or `bun add @uhero/feasim`.
 
 ### Requirements
-The package has no runtime dependencies. It runs in Node.js 18 or later, in the browser through any bundler (Vite, webpack, Next.js and so on), and in Bun.
+The package has no runtime dependencies. It runs in Node.js 22 or later, in the browser through any bundler (Vite, webpack, Next.js and so on), and in Bun.
 
 ### Imports
 The package ships both an ES module and a CommonJS build, so either style works:

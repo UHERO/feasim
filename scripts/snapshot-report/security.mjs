@@ -13,13 +13,24 @@ export const normSeverity = (s) => {
   const v = String(s ?? "info").toLowerCase();
   return SEVERITY_ALIAS[v] ?? (SEVERITIES.includes(v) ? v : "info");
 };
-export const bySeverity = (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity);
+export const bySeverity = (a, b) =>
+  SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity);
 
 /** run a command; resolves { ok, stdout, stderr, missing } and never rejects */
 function run(cmd, args, options = {}) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { encoding: "utf8", maxBuffer: 1 << 26, timeout: TIMEOUT, ...options }, (error, stdout, stderr) =>
-      resolve({ ok: !error, stdout: stdout ?? "", stderr: stderr ?? "", missing: error?.code === "ENOENT", timedOut: !!error?.killed })
+    execFile(
+      cmd,
+      args,
+      { encoding: "utf8", maxBuffer: 1 << 26, timeout: TIMEOUT, ...options },
+      (error, stdout, stderr) =>
+        resolve({
+          ok: !error,
+          stdout: stdout ?? "",
+          stderr: stderr ?? "",
+          missing: error?.code === "ENOENT",
+          timedOut: !!error?.killed,
+        }),
     );
   });
 }
@@ -37,23 +48,45 @@ export async function npmAudit(root) {
   try {
     report = JSON.parse(out.stdout);
   } catch {
-    return { status: "unavailable", reason: out.timedOut ? "npm audit timed out" : firstLine(out.stderr) || "npm audit gave no report" };
+    return {
+      status: "unavailable",
+      reason: out.timedOut
+        ? "npm audit timed out"
+        : firstLine(out.stderr) || "npm audit gave no report",
+    };
   }
-  if (report.error) return { status: "unavailable", reason: `${report.error.code ?? "error"}: ${firstLine(report.error.summary ?? "")}` };
+  if (report.error)
+    return {
+      status: "unavailable",
+      reason: `${report.error.code ?? "error"}: ${firstLine(report.error.summary ?? "")}`,
+    };
 
   let lock = {};
   try {
-    lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages ?? {};
-  } catch {}
+    lock =
+      JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"))
+        .packages ?? {};
+  } catch {
+    // no lockfile: every package then counts as a runtime dependency
+  }
   const findings = [];
   const indirect = [];
   for (const v of Object.values(report.vulnerabilities ?? {})) {
     const nodes = v.nodes ?? [];
-    const versions = [...new Set(nodes.map((n) => lock[n]?.version).filter(Boolean))];
+    const versions = [
+      ...new Set(nodes.map((n) => lock[n]?.version).filter(Boolean)),
+    ];
     // dev only when every copy installed is a dev dependency
-    const scope = nodes.length && nodes.every((n) => lock[n]?.dev || lock[n]?.devOptional) ? "development" : "runtime";
+    const scope =
+      nodes.length && nodes.every((n) => lock[n]?.dev || lock[n]?.devOptional)
+        ? "development"
+        : "runtime";
     const fix =
-      v.fixAvailable === true ? "npm audit fix" : v.fixAvailable ? `${v.fixAvailable.name}@${v.fixAvailable.version}${v.fixAvailable.isSemVerMajor ? " (major)" : ""}` : "none yet";
+      v.fixAvailable === true
+        ? "npm audit fix"
+        : v.fixAvailable
+          ? `${v.fixAvailable.name}@${v.fixAvailable.version}${v.fixAvailable.isSemVerMajor ? " (major)" : ""}`
+          : "none yet";
     for (const via of v.via ?? []) {
       if (typeof via === "string") continue;
       findings.push({
@@ -71,7 +104,14 @@ export async function npmAudit(root) {
       });
     }
     const through = (v.via ?? []).filter((x) => typeof x === "string");
-    if (through.length) indirect.push({ package: v.name, severity: normSeverity(v.severity), through, direct: v.isDirect, scope });
+    if (through.length)
+      indirect.push({
+        package: v.name,
+        severity: normSeverity(v.severity),
+        through,
+        direct: v.isDirect,
+        scope,
+      });
   }
   findings.sort(bySeverity);
   return {
@@ -86,6 +126,8 @@ export async function npmAudit(root) {
 /** the audit, or why it was skipped */
 export async function collectSecurity(root, { skip } = {}) {
   if (skip) return { skipped: skip };
-  const audit = existsSync(join(root, "package-lock.json")) ? await npmAudit(root) : { status: "unavailable", reason: "no package-lock.json" };
+  const audit = existsSync(join(root, "package-lock.json"))
+    ? await npmAudit(root)
+    : { status: "unavailable", reason: "no package-lock.json" };
   return { checkedAt: new Date().toISOString(), audit };
 }

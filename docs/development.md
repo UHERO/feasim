@@ -7,23 +7,30 @@ How to set up, change, test and release the model.
 Clone the repository, then:
 
 ```sh
-npm install          # install dev dependencies
-npm test             # run the tests
-npx vitest run -u    # re-record the pinned results after a deliberate change
-npm run build        # build dist
+npm install            # install dev dependencies (Node 22 or later)
+npm test               # run the tests
+npx vitest run -u      # re-record the pinned results after a deliberate change
+npm run build          # build dist
+
+npm run check          # what CI checks: typecheck, lint, format, tests
+npm run format         # format with Prettier (code and config; Markdown is left as written)
+npm run lint           # ESLint; npx eslint . --fix fixes most problems
+npm run test:coverage  # coverage, failing under the minimums in vitest.config.ts
+npm run check:package  # build, then check the package resolves for ESM, CommonJS and TypeScript
 ```
 
 ## Where to make a change
 
 | Change | Here |
 | --- | --- |
-| A rate, fee, cost or other constant | `src/calculations/calc-shared.ts` |
+| A rate, fee, cost or other constant | `src/calculations/shared/constants.ts` (water charges and HHFDC prices have their own files there) |
 | A step of one pathway's calculations | That pathway's `src/calculations/calc-*.ts` |
+| A calculation every pathway shares | `src/calculations/shared/`: `pipeline.ts` (income, IRR, costs, loans), `strategies.ts` (hold and flip), `massing.ts` (floor plates, podium), `zoning.ts`, `tod.ts` |
 | How a real parcel's height or FAR is set | `src/parcels.ts` (`pathwayEnvelope`) |
 | A default assumption | `src/defaults.ts`: `FEASIM_DEFAULTS` if every pathway shares it, otherwise the pathway's own (`BILL7_DEFAULTS`, ...). The calculators and the dashboard read it from there |
 | The feasibility verdict | `src/feasibility.ts` |
-| A new model input, or a change to one | `SliderInputs` in `calc-shared.ts` and its spec in `INPUT_FIELDS` (`src/validation.ts`); the typecheck fails until both agree. A parcel field: `Parcel` in `parcels.ts` and `PARCEL_FIELDS` |
-| The values an input allows | The list it comes from: `PROGRAM_IDS` and the other choice lists in `calc-shared.ts`, `UNIT_MIX` for unit types, `INCOME_LIMITS` for AMI levels, the district lists for zones. The types, validators and JSON Schemas follow |
+| A new model input, or a change to one | `SliderInputs` in `src/calculations/shared/types.ts` and its spec in `INPUT_FIELDS` (`src/validation.ts`); the typecheck fails until both agree. A parcel field: `Parcel` in `parcels.ts` and `PARCEL_FIELDS` |
+| The values an input allows | The list it comes from: `PROGRAM_IDS` and the other choice lists in `shared/types.ts`, `UNIT_MIX` for unit types, `INCOME_LIMITS` for AMI levels, the district lists for zones. The types, validators and JSON Schemas follow |
 
 Remember the historical ids: `bill6` is the Standard (post Ord. 26-7) pathway and `standard` is the pre-Ord. 26-7 pathway.
 
@@ -87,6 +94,6 @@ Examples: `feat: add pre-construction premiums`, `fix: correct the Bill 7 height
 
 ## Checks before a commit
 
-- `npm test` passes, and any snapshot changes are intended.
+- `npm run check` passes, and any snapshot changes are intended.
 - The Project View and Citywide View agree on the cases you changed.
 - For model changes, sanity checks still hold: more parking never gives more units, a building never exceeds its height or FAR, and the required stalls always fit.

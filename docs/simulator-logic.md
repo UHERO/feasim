@@ -1,6 +1,6 @@
 # Housing Policy Simulator logic
 
-This page documents the logic every pathway runs on. All pathways follow the same pipeline and call the same helper functions in `src/calculations/calc-shared.ts`; only the inputs and a handful of pathway-specific rules change. Each [pathway page](README.md#pathways) describes only what differs from this baseline, and [Variables](variables.md) lists every constant in the code with its value and source.
+This page documents the logic every pathway runs on. All pathways follow the same pipeline and call the same helper functions in `src/calculations/shared/` (re-exported by `calc-shared.ts`); only the inputs and a handful of pathway-specific rules change. Each [pathway page](README.md#pathways) describes only what differs from this baseline, and [Variables](variables.md) lists every constant in the code with its value and source.
 
 # Pipeline
 
@@ -737,7 +737,7 @@ Each pathway sets its affordable share of units, listed in the Affordability sec
 
 ### Rent growth
 
-Affordable and market rents both grow 4% a year: Honolulu's HUD income limits, which set the affordable rent caps, grew 4.4% a year from 2015 to 2026, and market rents grew 3.6% to 4.3% a year. The constants are `FINANCING.ami_escalation` (to lease-up) and `HOLD.annual_rent_growth` (over the hold) in `src/calculations/calc-shared.ts`.
+Affordable and market rents both grow 4% a year: Honolulu's HUD income limits, which set the affordable rent caps, grew 4.4% a year from 2015 to 2026, and market rents grew 3.6% to 4.3% a year. The constants are `FINANCING.ami_escalation` (to lease-up) and `HOLD.annual_rent_growth` (over the hold) in `src/calculations/shared/constants.ts`.
 
 Bill 7's affordable rent cap is tied to HUD's current limits, so it rises every year (see [Bill 7](pathways/bill7.md#affordability)).
 

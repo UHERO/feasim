@@ -34,7 +34,7 @@ import {
   mixFixtureUnits,
   mixRentByAmi,
   mixUnitSize,
-  ParcelOutput,
+  type ParcelOutput,
   podiumEnvelope,
   retailProgram,
   resolveCapRate,
@@ -43,7 +43,7 @@ import {
   runDevFlipStrategy,
   runHoldStrategy,
   sizeConstructionLoan,
-  SliderInputs,
+  type SliderInputs,
   stepBackOf,
   VACANCY,
   zeroOutput,
@@ -83,9 +83,11 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   const permitting_months =
     sliders.permitting_months ?? H201_DEFAULTS.permitting_months;
   const impact_fee_per_unit = sliders.impact_fee ?? H201_DEFAULTS.impact_fee;
-  const waivable_fee_basis = sliders.waivable_fee_basis ?? H201_DEFAULTS.waivable_fee_basis;
+  const waivable_fee_basis =
+    sliders.waivable_fee_basis ?? H201_DEFAULTS.waivable_fee_basis;
   const const_months = sliders.const_months || H201_DEFAULTS.const_months;
-  const hard_cost_per_sqft = sliders.hard_cost_per_sqft ?? H201_DEFAULTS.hard_cost_per_sqft;
+  const hard_cost_per_sqft =
+    sliders.hard_cost_per_sqft ?? H201_DEFAULTS.hard_cost_per_sqft;
   // Article 6 minimum unless the lever is set (§ 21-6.20); no 201H
   // exemption is assumed
   const parking_ratio =
@@ -96,8 +98,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   // 2. BUILDABLE ENVELOPE (h201_hard)
   const floors = Math.floor(height_limit / 10);
   const open_space_bonus = sliders.open_space_bonus ?? 0;
-  const far =
-    sliders.max_far ?? calcFarBill6(zone_class) + open_space_bonus;
+  const far = sliders.max_far ?? calcFarBill6(zone_class) + open_space_bonus;
   // current (Ord. 26-7) zoning coverage, as on the Standard pathway
   const coverage = lotCoverageBill6(zone_class);
   // waikiki precincts must keep 35–50% of the lot open; that and the coverage
@@ -154,7 +155,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
 
   if (affordable_units < min_affordable) {
     throw new Error(
-      `201H: affordability=${affordability} too low. Need ≥${min_affordable} affordable units (50%+1 of ${max_units}), have ${affordable_units}. Min affordability = ${(min_affordable / max_units).toFixed(3)}.`
+      `201H: affordability=${affordability} too low. Need ≥${min_affordable} affordable units (50%+1 of ${max_units}), have ${affordable_units}. Min affordability = ${(min_affordable / max_units).toFixed(3)}.`,
     );
   }
 
@@ -214,20 +215,20 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     const predev = calcPredevEquity(
       construct_cost,
       permitting_months,
-      equity_amount - land_in_base
+      equity_amount - land_in_base,
     );
 
     const constInt = calcConstructionInterest(
       loan_principal,
       const_months,
-      construction_rate
+      construction_rate,
     );
     const leaseup = calcLeaseupCarry(
       constInt.final_principal,
       rental_units,
       sale_units,
       construction_rate,
-      leaseup_override
+      leaseup_override,
     );
 
     const total_financing_cost =
@@ -279,7 +280,9 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
   const egi = residential_egi + retail_egi;
   // affordable rent income, which grows with ami in a hold
   const affordable_egi =
-    pgi > 0 ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi) : 0;
+    pgi > 0
+      ? residential_egi * ((affordable_rent * afd_rent_units * 12) / pgi)
+      : 0;
 
   // 8/26/26, for-sale units are discarded, 100% rental
   const afd_sales = 0;
@@ -324,7 +327,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     amount_to_finance,
     equity,
     ltc_pass.leaseup.final_principal,
-    take_out
+    take_out,
   );
   const rlv_financing_cost = (
     rlv_sizing.dscr_binds ? financeAt(0, rlv_sizing.loan_principal) : ltc_pass
@@ -336,16 +339,12 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     deal_base,
     equity,
     deal_ltc.leaseup.final_principal,
-    take_out
+    take_out,
   );
-  const {
-    equity_amount,
-    predev,
-    leaseup,
-    total_financing_cost,
-  } = sizing.dscr_binds
-    ? financeAt(land_cost_total, sizing.loan_principal)
-    : deal_ltc;
+  const { equity_amount, predev, leaseup, total_financing_cost } =
+    sizing.dscr_binds
+      ? financeAt(land_cost_total, sizing.loan_principal)
+      : deal_ltc;
 
   // 9. DEVELOPER RLV
   const rlv_base = calcDevRLV(
@@ -356,7 +355,7 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     lot_sqft,
     total_months,
     sliders.target_return ?? H201_DEFAULTS.target_return,
-    sliders.profit_margin ?? H201_DEFAULTS.profit_margin
+    sliders.profit_margin ?? H201_DEFAULTS.profit_margin,
   );
 
   const rlv = {
@@ -490,6 +489,6 @@ export function calcH201Single(sliders: SliderInputs): ParcelOutput {
     dev_investment_spread: Math.round(_investment_spread * 10000) / 10000,
     dev_target_roc: Math.round(_target_roc * 10000) / 10000,
     dev_is_feasible: _roc >= _target_roc,
-    ...(dev as Partial<ParcelOutput>),
+    ...dev,
   } as ParcelOutput;
 }

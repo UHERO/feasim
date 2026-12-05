@@ -14,7 +14,12 @@
 // Runs on the shared FAR-pathway pipeline (calc-far-pathway.ts) — Standard
 // and Bill 6 differ only in which FAR and lot-coverage rule applies.
 
-import { calcFAR, lotCoverage, ParcelOutput, SliderInputs } from "./calc-shared";
+import {
+  calcFAR,
+  lotCoverage,
+  type ParcelOutput,
+  type SliderInputs,
+} from "./calc-shared";
 import { runFarPathwaySingle } from "./calc-far-pathway";
 import { STANDARD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 

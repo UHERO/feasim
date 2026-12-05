@@ -1,7 +1,6 @@
 // @uhero/feasim — public entry point.
 // Everything the package offers is exported from this file, and nothing else
 // is part of its API.
-// The model is copied from uhero_analytics (see README, "Source").
 
 // the model: pathway pro formas, inputs/outputs types, defaults, zone helpers
 export * from "./calculations";
@@ -98,7 +97,11 @@ export {
 } from "./calculations/calc-shared";
 
 // selling costs: the 3.5% disposition cost plus the conveyance tax (HRS § 247-2)
-export { CONVEYANCE_TAX, conveyanceTax, sellingCosts } from "./calculations/calc-shared";
+export {
+  CONVEYANCE_TAX,
+  conveyanceTax,
+  sellingCosts,
+} from "./calculations/calc-shared";
 
 // parking (surface lot, ground floor, podium) and height step-backs; the
 // Article 6 minimums (§ 21-6.20), joint use, loading (§ 21-6.110) and bicycle

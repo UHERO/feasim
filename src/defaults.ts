@@ -153,7 +153,7 @@ export const PATHWAY_DEFAULTS: Record<ProgramId, SliderInputs> = {
 export const defaultsFor = (program: string): SliderInputs =>
   PATHWAY_DEFAULTS[program as ProgramId] ?? BILL6_DEFAULTS;
 
-// the grant a grant type pays per unit when none is set (calc-shared.ts)
+// the grant a grant type pays per unit when none is set (GRANT in calculations/shared/constants.ts)
 export { statutoryGrant };
 
 /** The hypothetical lot each pathway opens on when there is no parcel (the

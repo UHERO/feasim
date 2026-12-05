@@ -15,17 +15,36 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { compareSnapshots, openInBrowser, readSnapFile, renderReport, writeFile } from "./lib.mjs";
+import {
+  compareSnapshots,
+  openInBrowser,
+  readSnapFile,
+  renderReport,
+  writeFile,
+} from "./lib.mjs";
 import { collectSecurity } from "./security.mjs";
-import { notable, renderNotable, renderSecurity, renderSummary, renderSummaryMarkdown, renderTests } from "./sections.mjs";
+import {
+  notable,
+  renderNotable,
+  renderSecurity,
+  renderSummary,
+  renderSummaryMarkdown,
+  renderTests,
+} from "./sections.mjs";
 
 const MISMATCH = /^Snapshot `(.+)` mismatched$/;
 /** "branch @ sha", from the CI environment or git; "" if neither */
 function gitRef(root) {
   const env = process.env;
-  if (env.GITHUB_SHA) return `${env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || ""} @ ${env.GITHUB_SHA.slice(0, 7)}`;
+  if (env.GITHUB_SHA)
+    return `${env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || ""} @ ${env.GITHUB_SHA.slice(0, 7)}`;
   try {
-    const git = (...a) => execFileSync("git", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const git = (...a) =>
+      execFileSync("git", a, {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
     const dirty = git("status", "--porcelain") ? " (uncommitted changes)" : "";
     return `${git("rev-parse", "--abbrev-ref", "HEAD")} @ ${git("rev-parse", "--short", "HEAD")}${dirty}`;
   } catch {
@@ -44,7 +63,12 @@ const toError = (e, root = "") => ({
   stack: e?.stack
     ? String(e.stack)
         .split("\n")
-        .filter((l, i) => i === 0 || (/^\s+at /.test(l) && !/node_modules|node:internal|<anonymous>/.test(l)))
+        .filter(
+          (l, i) =>
+            i === 0 ||
+            (/^\s+at /.test(l) &&
+              !/node_modules|node:internal|<anonymous>/.test(l)),
+        )
         .slice(0, 10)
         .join("\n")
         .replaceAll(`file://${root}/`, "")
@@ -70,9 +94,19 @@ export default class TestReport {
   }
 
   onUserConsoleLog(log) {
-    const task = log.taskId ? this.vitest.state.idMap.get(log.taskId) : undefined;
+    const task = log.taskId
+      ? this.vitest.state.idMap.get(log.taskId)
+      : undefined;
     const file = task?.file?.filepath ?? task?.filepath;
-    const where = [file && relative(this.root, file), task && task.type !== "suite" ? task.name : null].filter(Boolean).join(" › ") || log.origin || "";
+    const where =
+      [
+        file && relative(this.root, file),
+        task && task.type !== "suite" ? task.name : null,
+      ]
+        .filter(Boolean)
+        .join(" › ") ||
+      log.origin ||
+      "";
     this.logs.push({ type: log.type, content: log.content, where });
   }
 
@@ -90,10 +124,16 @@ export default class TestReport {
       for (const test of module.children.allTests()) {
         const result = test.result();
         const diag = test.diagnostic();
-        if (result.state === "passed" || result.state === "failed") ran.add(test.fullName);
+        if (result.state === "passed" || result.state === "failed")
+          ran.add(test.fullName);
         for (const error of result.errors ?? []) {
           const key = MISMATCH.exec(error.message ?? "")?.[1];
-          if (key && typeof error.expected === "string" && typeof error.actual === "string") mismatched.set(key, error);
+          if (
+            key &&
+            typeof error.expected === "string" &&
+            typeof error.actual === "string"
+          )
+            mismatched.set(key, error);
           else otherFailures++;
         }
         tests.push({
@@ -106,30 +146,58 @@ export default class TestReport {
           errors: (result.errors ?? []).map((e) => toError(e, this.root)),
         });
       }
-      const count = (s) => tests.filter((t) => t.state === s && t.mode !== "todo").length;
+      const count = (s) =>
+        tests.filter((t) => t.state === s && t.mode !== "todo").length;
       const collectErrors = module.errors?.() ?? [];
       const entry = {
         file,
         state: module.state(),
         duration: module.diagnostic?.().duration,
         tests,
-        counts: { passed: count("passed"), failed: count("failed"), skipped: count("skipped"), todo: tests.filter((t) => t.mode === "todo").length },
-        error: collectErrors.length ? collectErrors.map((e) => toError(e, this.root)) : undefined,
+        counts: {
+          passed: count("passed"),
+          failed: count("failed"),
+          skipped: count("skipped"),
+          todo: tests.filter((t) => t.mode === "todo").length,
+        },
+        error: collectErrors.length
+          ? collectErrors.map((e) => toError(e, this.root))
+          : undefined,
       };
       modules.push(entry);
 
-      const snapPath = join(dirname(module.moduleId), "__snapshots__", `${basename(module.moduleId)}.snap`);
+      const snapPath = join(
+        dirname(module.moduleId),
+        "__snapshots__",
+        `${basename(module.moduleId)}.snap`,
+      );
       if (!existsSync(snapPath)) continue;
       const snapFile = relative(this.root, snapPath);
-      const stored = Object.entries(readSnapFile(readFileSync(snapPath, "utf8")));
+      const stored = Object.entries(
+        readSnapFile(readFileSync(snapPath, "utf8")),
+      );
       entry.snapshots = stored.length;
       for (const [key, value] of stored) {
         const error = mismatched.get(key);
         // a snapshot key is its test's full name and a counter
         const testName = key.replace(/ \d+$/, "");
         if (error)
-          snapshots.push({ file: snapFile, key, status: "changed", before: error.expected, after: error.actual, ...compareSnapshots(error.expected, error.actual) });
-        else snapshots.push({ file: snapFile, key, status: ran.has(testName) ? "match" : "not run", before: value, after: value });
+          snapshots.push({
+            file: snapFile,
+            key,
+            status: "changed",
+            before: error.expected,
+            after: error.actual,
+            ...compareSnapshots(error.expected, error.actual),
+          });
+        else
+          snapshots.push({
+            file: snapFile,
+            key,
+            status: ran.has(testName) ? "match" : "not run",
+            before: value,
+            after: value,
+          });
       }
     }
     if (!modules.length) return;
@@ -138,7 +206,13 @@ export default class TestReport {
     const tests = {
       modules,
       duration,
-      counts: { total: modules.reduce((n, m) => n + m.tests.length, 0), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped"), todo: sum("todo") },
+      counts: {
+        total: modules.reduce((n, m) => n + m.tests.length, 0),
+        passed: sum("passed"),
+        failed: sum("failed"),
+        skipped: sum("skipped"),
+        todo: sum("todo"),
+      },
       unhandled: unhandledErrors.map((e) => toError(e, this.root)),
       logs: this.logs ?? [],
       slowThreshold: this.vitest.config.slowTestThreshold,
@@ -155,29 +229,50 @@ export default class TestReport {
     const changed = snapshots.filter((s) => s.status === "changed").length;
     const items = notable({ tests, snapshots, security });
     const notes = [];
-    if (otherFailures) notes.push(`${otherFailures} test failure(s) other than snapshot mismatches; see Tests above.`);
-    if (changed) notes.push("A test stops at its first mismatched snapshot, so a later snapshot in the same test is listed as unchanged until the first is fixed.");
+    if (otherFailures)
+      notes.push(
+        `${otherFailures} test failure(s) other than snapshot mismatches; see Tests above.`,
+      );
+    if (changed)
+      notes.push(
+        "A test stops at its first mismatched snapshot, so a later snapshot in the same test is listed as unchanged until the first is fixed.",
+      );
     const out = join(this.root, "reports", "test-report.html");
     writeFile(
       out,
       renderReport({
         title: "feasim test report",
-        subtitle: [gitRef(this.root), tests.env, `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`].filter(Boolean).join(" · "),
+        subtitle: [
+          gitRef(this.root),
+          tests.env,
+          `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         snapshots,
         notes,
         header: renderSummary({ tests, snapshots, security }),
-        prelude: renderNotable(items) + renderTests(tests) + renderSecurity(security),
-      })
+        prelude:
+          renderNotable(items) + renderTests(tests) + renderSecurity(security),
+      }),
     );
-    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderSummaryMarkdown({ tests, notable: items, security }) + "\n");
+    if (process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(
+        process.env.GITHUB_STEP_SUMMARY,
+        renderSummaryMarkdown({ tests, notable: items, security }) + "\n",
+      );
 
     const snapSummary = !snapshots.length
       ? `${tests.counts.passed} of ${tests.counts.total} tests passed`
       : changed
         ? `${changed} of ${snapshots.length} snapshots differ from the stored values`
         : `all ${snapshots.filter((s) => s.status === "match").length} snapshots match`;
-    const flagged = items.filter((n) => n.level === "bad" || n.level === "warn").length;
-    console.log(`\n Test report: ${snapSummary}${flagged ? `, ${plural(flagged, "issue")}` : ""} → ${relative(process.cwd(), out)}`);
+    const flagged = items.filter(
+      (n) => n.level === "bad" || n.level === "warn",
+    ).length;
+    console.log(
+      `\n Test report: ${snapSummary}${flagged ? `, ${plural(flagged, "issue")}` : ""} → ${relative(process.cwd(), out)}`,
+    );
     if (this.open) openInBrowser(out);
   }
 }
