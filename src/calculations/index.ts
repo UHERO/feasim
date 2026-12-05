@@ -2,18 +2,21 @@
 // Dispatches to per-program calculators and re-exports for consumers.
 //
 // Architecture:
-//   calc-shared.ts       — the shared model, re-exported from ./shared:
-//     constants.ts       — rates, fees, costs and other fixed assumptions
+//   shared/              — the shared model, imported module by module:
+//     constants.ts       — rates, fees, costs, financing, operations, grants
+//     zoning.ts          — base FAR, open-space bonus, heights, lot coverage,
+//                          yards, ground-floor retail, permit fees
+//     parking.ts         — parking, loading and bicycle requirements
+//     units.ts           — unit mix: sizes, rents by AMI, sale prices
 //     water-charges.ts   — BWS water charges
 //     hhfdc-prices.ts    — HHFDC affordable sale price tables
 //     types.ts           — inputs, outputs and the choice lists they take
 //     helpers.ts         — small shared helpers
 //     tod.ts             — TOD permits: eligibility, FAR and height
-//     zoning.ts          — base FAR, lot coverage, yards, permit fees
 //     massing.ts         — height step-backs, floor plates, parking podium
 //     pipeline.ts        — income, IRR, soft costs, loans
 //     strategies.ts      — hold and dev flip exits
-//   calc-far-pathway.ts  — the pipeline Standard and Bill 6 share
+//   calc-pathway.ts      — the pipeline every pathway runs on
 //   calc-bill6.ts        — Standard (current zoning, Ord. 26-7)
 //   calc-standard.ts     — Standard before Ord. 26-7
 //   calc-bill7.ts        — Bill 7 (ROH Chapter 32)
@@ -27,16 +30,18 @@ import { calcBill7Single } from "./calc-bill7";
 import { calcH201Single } from "./calc-h201";
 import {
   commercialFracByZone,
-  getAffordablePrice as getAffordablePriceShared,
   nonresidentialRequired,
   permitsGroundFloorRetail,
   type BusinessHousing,
+} from "./shared/zoning";
+import { getAffordablePrice as getAffordablePriceShared } from "./shared/hhfdc-prices";
+import {
   type FeeBasis,
   type OpenSpaceBonusMode,
   type ParcelOutput,
   type ProgramId,
   type SliderInputs,
-} from "./calc-shared";
+} from "./shared/types";
 import { calcStandardSingle } from "./calc-standard";
 import { calcTodSingle } from "./calc-tod";
 
@@ -54,7 +59,8 @@ export type {
 };
 export { getAffordablePriceShared as getAffordablePrice };
 export { commercialFracByZone, permitsGroundFloorRetail };
-export { calcFarBill6, calcFAR } from "./calc-shared";
+export { calcFAR } from "./shared/zoning";
+export { calcFarBill6 } from "./shared/zoning";
 
 // Legacy per-pathway constants, all deprecated: each is one field of the
 // pathway's defaults in src/defaults.ts, kept so existing imports work

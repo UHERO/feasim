@@ -38,7 +38,7 @@ The same Article 6 requirements as [Standard](bill6.md#parking-and-loading): 1 s
 
 The model builds no affordable units in this pathway. The Table 29-1.4 requirements are the same as under [Standard](bill6.md#affordability).
 
-***Note:*** since 8/25/26 sale units are no longer implemented. Under § 29-1.3 (Applicability) the Chapter 29 requirement is triggered by for-sale development, so the code models 0 affordable units in this pathway (`afd_rent_units = 0` in `calc-standard.ts`). The earlier assumption of 5% affordable rental units is commented out in the code.
+***Note:*** since 8/25/26 sale units are no longer implemented. Under § 29-1.3 (Applicability) the Chapter 29 requirement is triggered by for-sale development, so the code models 0 affordable units in this pathway (no `affordableUnits` rule, so `calc-pathway.ts` sets none). The earlier assumption of 5% affordable rental units is noted in a comment there.
 
 ## Fees, waivers and taxes
 

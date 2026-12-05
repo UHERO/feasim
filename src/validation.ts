@@ -6,24 +6,28 @@
 // Schemas are both built from the specs, so they can't disagree, and every list
 // of allowed values comes from the model's own tables.
 
+import { UNIT_MIX } from "./calculations/shared/units";
 import {
   BUSINESS_HOUSING_OPTIONS,
+  ZONE_GROUPS,
+} from "./calculations/shared/zoning";
+import { INCOME_LIMITS } from "./calculations/shared/hhfdc-prices";
+import {
+  TOD_ELIGIBLE_DISTRICTS,
+  TOD_PLAN_STANDARDS,
+} from "./calculations/shared/tod";
+import {
   FEE_BASES,
   GRANT_TYPES,
   GRANT_UNITS,
-  INCOME_LIMITS,
   OPEN_SPACE_BONUS_MODES,
   PARK_OPTIONS,
   PROGRAM_IDS,
-  TOD_ELIGIBLE_DISTRICTS,
-  TOD_PLAN_STANDARDS,
   TOD_PRECINCTS,
   TOD_REGIMES,
   TOD_TIERS,
-  UNIT_MIX,
-  ZONE_GROUPS,
   type SliderInputs,
-} from "./calculations/calc-shared";
+} from "./calculations/shared/types";
 // types only: calcSingle and calcParcel import this module
 import type { Parcel, TodEnvelopeOpts } from "./parcels";
 

@@ -32,13 +32,13 @@ import {
   type Parcel,
   type ProgramId,
 } from "../src";
+import { COST_PER_ZONE } from "../src/calculations/shared/constants";
+import { UNIT_MIX } from "../src/calculations/shared/units";
 import {
-  COST_PER_ZONE,
   INDUSTRIAL_ZONES,
   LOT_COVERAGE,
-  UNIT_MIX,
   ZONE_GROUPS,
-} from "../src/calculations/calc-shared";
+} from "../src/calculations/shared/zoning";
 import calculatorInputs from "./data/calculator-defaults.json";
 import gaugeParcels from "./data/gauge-parcels.json";
 

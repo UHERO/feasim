@@ -66,14 +66,12 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_REF"
-          node scripts/snapshot-report/compare-ref.mjs "origin/$BASE_REF" --summary "$GITHUB_STEP_SUMMARY"
+          node scripts/snapshot-report/compare-ref.js "origin/$BASE_REF" --summary "$GITHUB_STEP_SUMMARY"
       - name: Upload the reports
         if: always() && matrix.node-version == 24
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: |
-            reports/
-            coverage/
+          path: reports/
           if-no-files-found: ignore
           retention-days: 30

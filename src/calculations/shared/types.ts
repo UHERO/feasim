@@ -1,7 +1,7 @@
 // The model's types: inputs, outputs and the choice lists they take.
-// Part of the shared model (re-exported by ../calc-shared.ts).
+// Part of the shared model.
 
-import { type BusinessHousing } from "./constants";
+import { type BusinessHousing } from "./zoning";
 
 // =========================================================
 // TYPES
@@ -17,12 +17,10 @@ export const PROGRAM_IDS = [
   "bill7",
 ] as const;
 export type ProgramId = (typeof PROGRAM_IDS)[number];
-
 // the fixed choices some inputs take; the input types below derive from these
 export const GRANT_TYPES = ["none", "pre_construct", "post_construct"] as const;
 export const GRANT_UNITS = ["all", "affordable"] as const;
 export const PARK_OPTIONS = ["exempt", "in_lieu"] as const;
-
 // TOD: a parcel's permit route, its distance band from the station, and the
 // permit tiers calcParcel runs
 export const TOD_REGIMES = ["pdt", "ipdt"] as const;
@@ -33,7 +31,6 @@ export const TOD_TIERS = [
   "major_sd",
   "with_benefits",
 ] as const;
-
 export interface SliderInputs {
   program: ProgramId;
   lot_sqft?: number;
@@ -98,7 +95,6 @@ export interface SliderInputs {
   max_far?: number;
   waivable_fee_basis?: FeeBasis;
 }
-
 export interface ParcelOutput {
   tmk: string;
   zone_class: string;
@@ -224,14 +220,11 @@ export interface ParcelOutput {
   rlv_sqft: number;
   dev_roi: number;
 }
-
 // soft cost waiver types
 export const FEE_BASES = ["all_units", "market_units", "none"] as const;
 export type FeeBasis = (typeof FEE_BASES)[number];
-
 export const OPEN_SPACE_BONUS_MODES = ["auto", "on", "off"] as const;
 export type OpenSpaceBonusMode = (typeof OPEN_SPACE_BONUS_MODES)[number];
-
 // soft cost inputs (shared across all pathways)
 export type SoftCostInputs = {
   hard_cost: number;
@@ -251,7 +244,6 @@ export type SoftCostInputs = {
   living_stories: number;
   fu_per_unit: number;
 };
-
 // soft cost line items (shared across all pathways)
 export type SoftCostBreakdown = {
   environmental: number;

@@ -3,13 +3,20 @@
 //   - what is notable in the run: failures, snapshot changes, warnings and
 //     vulnerabilities, worst first;
 //   - every test file and test, with failures, timings and console output;
-//   - npm audit on the installed dependencies (see security.mjs;
+//   - npm audit on the installed dependencies (see security.js;
 //     REPORT_SECURITY=0 skips it);
 //   - every stored snapshot against the values the code produces now. A
 //     snapshot that matched is listed as unchanged; one that didn't is compared
 //     field by field, from the stored and new values Vitest reports.
 //
 // In GitHub Actions it also appends a summary to the job's page.
+//
+// Which report is which:
+//   test-report.html (this file, on every npm test): the code now against
+//     the snapshots saved in this checkout. "Did my change move any results?"
+//   snapshot-changes.html (compare-ref.js, npm run report:changes): this
+//     branch's saved snapshots against another branch, main by default.
+//     "What does this branch change compared to main?"
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -21,8 +28,8 @@ import {
   readSnapFile,
   renderReport,
   writeFile,
-} from "./lib.mjs";
-import { collectSecurity } from "./security.mjs";
+} from "./lib.js";
+import { collectSecurity } from "./security.js";
 import {
   notable,
   renderNotable,
@@ -30,7 +37,7 @@ import {
   renderSummary,
   renderSummaryMarkdown,
   renderTests,
-} from "./sections.mjs";
+} from "./sections.js";
 
 const MISMATCH = /^Snapshot `(.+)` mismatched$/;
 /** "branch @ sha", from the CI environment or git; "" if neither */

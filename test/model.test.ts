@@ -95,17 +95,16 @@ import {
 import * as feasim from "../src";
 import {
   calcParkArea,
-  calcSoftCosts,
   mixPostGrant,
   postGrantPerUnit,
   PREVAILING_WAGE,
   exitCapRate,
   HOLD,
   holdEgi,
-  setbackFootprint,
-  solveIRR,
-  UNIT_SIZE,
-} from "../src/calculations/calc-shared";
+} from "../src/calculations/shared/constants";
+import { UNIT_SIZE } from "../src/calculations/shared/units";
+import { calcSoftCosts, solveIRR } from "../src/calculations/shared/pipeline";
+import { setbackFootprint } from "../src/calculations/shared/zoning";
 import { calcbill6Single } from "../src/calculations/calc-bill6";
 import { calcH201Single } from "../src/calculations/calc-h201";
 import { calcStandardSingle } from "../src/calculations/calc-standard";

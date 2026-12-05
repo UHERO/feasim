@@ -152,7 +152,7 @@ With no parking the strip changes nothing. With parking added the effect is smal
 
 Table 29-1.4 (see [Standard](bill6.md#affordability)) requires IPD-T, PD-T and TOD special district projects seeking bonus height or density to provide 30%, 20% or 10% of for-sale units on site, or 15% for rental. § 29-1.4(a) says the requirement must be met by satisfying one or a combination of the options, and for-rental affordable units must be rented to households earning 80 percent and below of the AMI.
 
-***Note:*** since 8/25/26 sale units are no longer implemented, and under § 29-1.3 the Chapter 29 requirement is triggered by for-sale development, so the code models 0 affordable units in the TOD pathway (`afd_rent_units = 0` in `calc-tod.ts`). The earlier 15% rental assumption is no longer in the code.
+***Note:*** since 8/25/26 sale units are no longer implemented, and under § 29-1.3 the Chapter 29 requirement is triggered by for-sale development, so the code models 0 affordable units in the TOD pathway (no `affordableUnits` rule, so `calc-pathway.ts` sets none). The earlier 15% rental assumption is no longer in the code.
 
 ## Fees, waivers and taxes
 

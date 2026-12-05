@@ -2,10 +2,15 @@
 // field: what a branch changes in the model's results. Writes
 // reports/snapshot-changes.html.
 //
-//   node scripts/snapshot-report/compare-ref.mjs [ref] [--summary <file>]
+//   node scripts/snapshot-report/compare-ref.js [ref] [--summary <file>]
 //
 // ref defaults to origin/main. --summary appends a markdown summary to <file>
 // (in CI, $GITHUB_STEP_SUMMARY).
+//
+// Not the same as test-report.html (reporter.js, on every npm test), which
+// compares the code now against the snapshots saved in this checkout. This
+// compares saved snapshots between branches, so run it after updating them
+// (npx vitest run -u).
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
@@ -18,7 +23,7 @@ import {
   renderMarkdown,
   renderReport,
   writeFile,
-} from "./lib.mjs";
+} from "./lib.js";
 
 const args = process.argv.slice(2);
 const summaryAt = args.indexOf("--summary");

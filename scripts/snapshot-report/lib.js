@@ -1,5 +1,5 @@
-// Shared by the snapshot reporter (reporter.mjs) and the git comparison
-// (compare-ref.mjs): read Vitest snapshot files, compare two snapshot values
+// Shared by the snapshot reporter (reporter.js) and the git comparison
+// (compare-ref.js): read Vitest snapshot files, compare two snapshot values
 // field by field, and render the comparison as one self-contained HTML page.
 
 import { spawn } from "node:child_process";

@@ -5,10 +5,7 @@
 // for example). It's listed so that every input the model reads appears here.
 
 import {
-  DEFAULT_CONST_MONTHS,
-  DEFAULT_PERMITTING_MONTHS,
   DEFAULT_PROFIT_MARGIN,
-  DEFAULT_RETAIL_SHARE,
   DEFAULT_TARGET_RETURN,
   DEFAULT_TARGET_SPREAD,
   FEES,
@@ -17,9 +14,13 @@ import {
   PREVAILING_WAGE,
   BILL7_FAR,
   statutoryGrant,
-  type ProgramId,
-  type SliderInputs,
-} from "./calculations/calc-shared";
+} from "./calculations/shared/constants";
+import { DEFAULT_RETAIL_SHARE } from "./calculations/shared/zoning";
+import { type ProgramId, type SliderInputs } from "./calculations/shared/types";
+import {
+  DEFAULT_CONST_MONTHS,
+  DEFAULT_PERMITTING_MONTHS,
+} from "./calculations/shared/zoning";
 
 /** a pathway's inputs, without the pathway itself */
 export type DefaultInputs = Omit<SliderInputs, "program">;

@@ -1,10 +1,10 @@
 # Housing Policy Simulator logic
 
-This page documents the logic every pathway runs on. All pathways follow the same pipeline and call the same helper functions in `src/calculations/shared/` (re-exported by `calc-shared.ts`); only the inputs and a handful of pathway-specific rules change. Each [pathway page](README.md#pathways) describes only what differs from this baseline, and [Variables](variables.md) lists every constant in the code with its value and source.
+This page documents the logic every pathway runs on. All pathways follow the same pipeline and call the same helper functions in `src/calculations/shared/`; only the inputs and a handful of pathway-specific rules change. Each [pathway page](README.md#pathways) describes only what differs from this baseline, and [Variables](variables.md) lists every constant in the code with its value and source.
 
 # Pipeline
 
-Every pathway's calc file (`calc-bill7.ts`, `calc-standard.ts`, etc.) runs these steps in order:
+Every pathway runs these steps in order, in one shared pipeline (`runPathway` in `calc-pathway.ts`). Each pathway's calc file (`calc-bill7.ts`, `calc-standard.ts`, etc.) passes in only its own rules: envelope, affordable units, fee waivers, extra fees, grants and tax exemption.
 
 1. **Envelope and hard costs:** determine buildable area from zoning constraints, split it into residential and commercial, place the parking, size the unit count, and compute construction cost.
 2. **Soft costs:** permits, fees, water and wastewater charges, civil, park dedication, construction management.

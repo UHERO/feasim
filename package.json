@@ -60,7 +60,7 @@
     "check:package": "npm run build && publint && attw --pack . --profile node16",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "prepublishOnly": "npm run typecheck && vitest run",
-    "report:changes": "node scripts/snapshot-report/compare-ref.mjs"
+    "report:changes": "node scripts/snapshot-report/compare-ref.js"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
@@ -74,6 +74,6 @@
     "tsup": "^8.5.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   }
 }

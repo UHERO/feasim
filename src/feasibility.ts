@@ -1,4 +1,4 @@
-import type { ParcelOutput } from "./calculations/calc-shared";
+import type { ParcelOutput } from "./calculations/shared/types";
 
 // Shared Feasibility Model
 // scored on the four metrics the feasibility call is actually based on:

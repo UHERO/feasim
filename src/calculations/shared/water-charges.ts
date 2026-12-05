@@ -1,7 +1,7 @@
 // BWS water charges: one-time soft costs paid at building permit.
-// Part of the shared model (re-exported by ../calc-shared.ts).
+// Part of the shared model.
 
-import { UNIT_MIX } from "./constants";
+import { UNIT_MIX } from "./units";
 
 // =========================================================
 // BWS WATER CHARGES (one-time soft costs, paid at building permit)
@@ -15,12 +15,10 @@ export const WSFC_PER_FU = {
   // higher than 3 living stories
   multi_high_rise: 204.12,
 } as const;
-
 // per application
 export const WSFC_MIN_FU = 20;
 // affordable-unit waiver cap, applied per project (BWS's is 500/yr islandwide)
 export const WSFC_WAIVER_UNIT_CAP = 500;
-
 // fixture units per dwelling unit, low-flow; no dishwasher or hose bibb,
 // in-unit washer
 export const FU_PER_UNIT = {
@@ -28,7 +26,6 @@ export const FU_PER_UNIT = {
   bath_1_5: 9.8,
   bath_2: 11.4,
 } as const;
-
 // baths assumed for each unit type
 export const BATHS_BY_UNIT_TYPE: Record<string, keyof typeof FU_PER_UNIT> = {
   studio: "bath_1",
@@ -37,10 +34,8 @@ export const BATHS_BY_UNIT_TYPE: Record<string, keyof typeof FU_PER_UNIT> = {
   three_bb: "bath_2",
   four_bb: "bath_2",
 };
-
 // matches BWS's worked examples
 export const COMMON_AREA_FU = 0;
-
 // new meter cost: fire service connection charge by meter size (inches)
 export const FIRE_METER_CHARGE: Record<string, number> = {
   "5/8": 500,
@@ -52,13 +47,11 @@ export const FIRE_METER_CHARGE: Record<string, number> = {
   "6": 12100,
   "8": 21100,
 };
-
 export function wsfcCategory(
   living_stories: number,
 ): "multi_low_rise" | "multi_high_rise" {
   return living_stories <= 3 ? "multi_low_rise" : "multi_high_rise";
 }
-
 // blended fixture units per dwelling unit for a mix key
 export function mixFixtureUnits(mix_key: string): number {
   const mix = UNIT_MIX[mix_key] ?? UNIT_MIX["one_bb_100"];
@@ -68,14 +61,12 @@ export function mixFixtureUnits(mix_key: string): number {
     0,
   );
 }
-
 // assumed fire meter size by residential stories
 export function fireMeterSize(living_stories: number): string {
   if (living_stories <= 3) return "4";
   if (living_stories <= 6) return "6";
   return "8";
 }
-
 // residential stories built: residential floor area over the floor plate
 export function livingStories(
   gross_residential_sqft: number,
@@ -87,7 +78,6 @@ export function livingStories(
   if (plate <= 0 || gross_residential_sqft <= 0) return 0;
   return Math.ceil(gross_residential_sqft / plate - 1e-9);
 }
-
 // WSFC and new meter cost on the units the Impact Fees toggle doesn't waive
 export function calcWaterFees(i: {
   max_units: number;

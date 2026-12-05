@@ -1,19 +1,17 @@
 // Building massing: height step-backs, floor plates and the parking podium.
-// Part of the shared model (re-exported by ../calc-shared.ts).
+// Part of the shared model.
 
+import { EFFICIENCY } from "./constants";
+import { roundHalfUp } from "./helpers";
 import {
   BICYCLE_PARKING,
   bicycleSpaces,
-  EFFICIENCY,
   loadingSpaces,
   loadingSqft,
-  MAX_GROUND_LOBBY_SQFT,
   PARKING,
-  roundHalfUp,
-  ZONE_GROUPS,
-} from "./constants";
+} from "./parking";
 import { type SliderInputs } from "./types";
-import { yardFootprint } from "./zoning";
+import { MAX_GROUND_LOBBY_SQFT, yardFootprint, ZONE_GROUPS } from "./zoning";
 
 // height step-back ("wedding cake"), side and rear yards unless front is set
 export type StepBack = {
@@ -22,7 +20,6 @@ export type StepBack = {
   ft_per_10ft: number;
   front?: boolean;
 };
-
 // LUO height setbacks: § 21-3.80-1(c), § 21-3.90-1(c), Ord. 17-55,
 // § 21-3.100-1(c), § 21-9.80-5(c); B-2 § 21-3.110-1(c)(3), BMX-3
 // § 21-3.120-2(c)(2). BMX-4 has no such step-back: its rule is a 65° plane from
@@ -30,7 +27,7 @@ export type StepBack = {
 // which a tower can meet by its placement, so it is not modeled. B-1 has only
 // transitional setbacks next to residential lots (§ 21-3.110-1(c)(2)), which
 // need the neighbouring zoning and are not modeled.
-const STEPBACK_ABOVE_40 = [
+export const STEPBACK_ABOVE_40 = [
   "A-2",
   "A-3",
   "AMX-2",
@@ -39,7 +36,6 @@ const STEPBACK_ABOVE_40 = [
   "BMX-3",
   "IMX-1",
 ];
-
 export function zoneStepBack(zone_class: string): StepBack | undefined {
   if (STEPBACK_ABOVE_40.includes(zone_class))
     return { trigger_ft: 40, above_ft: 40, ft_per_10ft: 1 };
@@ -49,7 +45,6 @@ export function zoneStepBack(zone_class: string): StepBack | undefined {
     return { trigger_ft: 40, above_ft: 40, ft_per_10ft: 1, front: true };
   return undefined;
 }
-
 // the sliders' step-back if set, otherwise the zone's own
 export function stepBackOf(
   s: SliderInputs,
@@ -62,7 +57,6 @@ export function stepBackOf(
     ft_per_10ft: s.stepback_ft_per_10ft ?? 1,
   };
 }
-
 // floor plate of each storey, ground first
 export function floorPlates(i: {
   floors: number;
@@ -98,9 +92,8 @@ export function floorPlates(i: {
   }
   return plates;
 }
-
 // smallest footprint that fits `area` within each storey's plate
-function slimFootprint(plates: number[], area: number): number {
+export function slimFootprint(plates: number[], area: number): number {
   const fits = (f: number) =>
     plates.reduce((sum, p) => sum + Math.min(f, p), 0) >= area - 1e-6;
   let lo = 0;
@@ -113,10 +106,9 @@ function slimFootprint(plates: number[], area: number): number {
   }
   return hi;
 }
-
 // one podiumEnvelope layout, with loading and bicycle parking sized for at
 // most `sizing_units` units
-function podiumLayout(
+export function podiumLayout(
   i: {
     plates: number[];
     far_cap: number;
@@ -491,7 +483,6 @@ function podiumLayout(
     sized_units: most_units,
   };
 }
-
 // building envelope with surface or podium parking; parking counts toward
 // height, not FAR. Loading (§ 21-6.110) and bicycle parking (§ 21-6.40) are
 // sized for the units built, not the most the envelope could hold, so a

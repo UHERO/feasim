@@ -25,7 +25,7 @@ import {
   DEFAULT_CONST_MONTHS,
   DEFAULT_PERMITTING_MONTHS,
   excavationDepthByZone,
-} from "../src/calculations/calc-shared";
+} from "../src/calculations/shared/zoning";
 import inputs from "./data/calculator-defaults.json";
 
 const { _source, ...CASES } = inputs as unknown as Record<string, SliderInputs>;

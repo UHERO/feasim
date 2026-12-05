@@ -1,5 +1,5 @@
 // Developer exit strategies (hold and dev flip) and the zero output.
-// Part of the shared model (re-exported by ../calc-shared.ts).
+// Part of the shared model.
 
 import {
   exitCapRate,
@@ -25,7 +25,6 @@ export type HoldTaxRule = (
   assessed_value: number,
   tax_rate: number,
 ) => number;
-
 // full tax on land + improvements, every year: bill6, standard and h201's
 // rule (h201 has no exemption, unlike Bill 7 or TOD)
 export const fullHoldTax: HoldTaxRule = (
@@ -34,7 +33,6 @@ export const fullHoldTax: HoldTaxRule = (
   assessed_value,
   tax_rate,
 ) => assessed_value * tax_rate;
-
 // TOD and Bill 7 (at 80% AMI or below): improvements are exempt for the first
 // HOLD.tax_exemption_years, so only the land is taxed
 export const improvementExemptHoldTax: HoldTaxRule = (
@@ -46,7 +44,6 @@ export const improvementExemptHoldTax: HoldTaxRule = (
   year <= HOLD.tax_exemption_years
     ? land_value * tax_rate
     : assessed_value * tax_rate;
-
 // Bill 7's grants, for the strategies below: paid to the developer as cash
 // (flows, by month), and counted as a capital subsidy that lowers the cost
 // return on cost is measured on
@@ -55,9 +52,8 @@ export interface StrategyGrants {
   post_grant: number;
   pre_construction_subsidy: number;
 }
-
 /** total cost less grants, and the output fields that report them */
-function subsidyFields(
+export function subsidyFields(
   total_dev_cost: number,
   grants: StrategyGrants | undefined,
   round_totals: boolean,
@@ -86,12 +82,13 @@ function subsidyFields(
     },
   };
 }
-
-const addFlows = (into: number[], flows: readonly number[] | undefined) =>
+export const addFlows = (
+  into: number[],
+  flows: readonly number[] | undefined,
+) =>
   flows?.forEach((g, m) => {
     into[m] += g;
   });
-
 export function runDevFlipStrategy(args: {
   equity_amount: number;
   loan_balance: number;
@@ -197,7 +194,6 @@ export function runDevFlipStrategy(args: {
     dev_equity_invested: total_equity_invested,
   };
 }
-
 export function runHoldStrategy(args: {
   equity_amount: number;
   loan_balance: number;
@@ -393,7 +389,6 @@ export function runHoldStrategy(args: {
     dev_equity_invested: total_equity_invested,
   };
 }
-
 // zero output helper
 export function zeroOutput(
   tmk: string,

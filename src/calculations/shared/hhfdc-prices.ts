@@ -1,5 +1,5 @@
 // HHFDC affordable sale price tables, and the lookup into them.
-// Part of the shared model (re-exported by ../calc-shared.ts).
+// Part of the shared model.
 
 // =========================================================
 // HHFDC AFFORDABLE SALE PRICE TABLES
@@ -21,15 +21,12 @@ export const INCOME_LIMITS: Record<number, number[]> = {
   130: [140140, 160160, 180180, 200200, 216320, 232310, 248300, 264290],
   140: [150920, 172480, 194040, 215600, 232960, 250180, 267400, 284620],
 };
-
-const HHFDC_RATES = [
+export const HHFDC_RATES = [
   0.04, 0.0425, 0.045, 0.0475, 0.05, 0.0525, 0.055, 0.0575, 0.06, 0.0625, 0.065,
   0.0675, 0.07, 0.0725, 0.075,
 ];
-
-type HhfdcTable = Record<number, Record<string, number>>;
-
-const HHFDC_0BR: HhfdcTable = {
+export type HhfdcTable = Record<number, Record<string, number>>;
+export const HHFDC_0BR: HhfdcTable = {
   0.04: {
     ami_50: 277300,
     ami_60: 332800,
@@ -211,8 +208,7 @@ const HHFDC_0BR: HhfdcTable = {
     ami_140: 530100,
   },
 };
-
-const HHFDC_1BR: HhfdcTable = {
+export const HHFDC_1BR: HhfdcTable = {
   0.04: {
     ami_50: 316900,
     ami_60: 380300,
@@ -394,8 +390,7 @@ const HHFDC_1BR: HhfdcTable = {
     ami_140: 605900,
   },
 };
-
-const HHFDC_2BR: HhfdcTable = {
+export const HHFDC_2BR: HhfdcTable = {
   0.04: {
     ami_50: 356500,
     ami_60: 427800,
@@ -577,8 +572,7 @@ const HHFDC_2BR: HhfdcTable = {
     ami_140: 681600,
   },
 };
-
-const HHFDC_3BR: HhfdcTable = {
+export const HHFDC_3BR: HhfdcTable = {
   0.04: {
     ami_50: 396100,
     ami_60: 475400,
@@ -760,8 +754,7 @@ const HHFDC_3BR: HhfdcTable = {
     ami_140: 757300,
   },
 };
-
-const HHFDC_4BR: HhfdcTable = {
+export const HHFDC_4BR: HhfdcTable = {
   0.04: {
     ami_50: 428000,
     ami_60: 513600,
@@ -943,15 +936,13 @@ const HHFDC_4BR: HhfdcTable = {
     ami_140: 818300,
   },
 };
-
-const HHFDC_TABLES: Record<string, HhfdcTable> = {
+export const HHFDC_TABLES: Record<string, HhfdcTable> = {
   studio: HHFDC_0BR,
   one_bb: HHFDC_1BR,
   two_bb: HHFDC_2BR,
   three_bb: HHFDC_3BR,
   four_bb: HHFDC_4BR,
 };
-
 // HHFDC affordable sale price lookup
 export function getAffordablePrice(
   unit_type: string,

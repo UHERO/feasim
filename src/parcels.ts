@@ -7,32 +7,37 @@ import {
   type ProgramId,
   type SliderInputs,
 } from "./calculations";
+import { BILL7_FAR, BILL7_MAX_HEIGHT } from "./calculations/shared/constants";
 import {
-  baseFar,
-  calcFAR,
-  calcFarBill6,
+  NONRESIDENTIAL_REQUIRED_ZONES,
+  INDUSTRIAL_ZONES,
+} from "./calculations/shared/zoning";
+import { calcFAR } from "./calculations/shared/zoning";
+import {
   calcFarPdt,
   calcFarTod,
   IMX1_PDT_MAX_UNITS,
-  PDT_FRONT_NO_PARKING_FT,
-  openSpaceBonus,
-  openSpaceBonusOver,
-  openSpaceRatio,
-  zoneHeightCap,
-  NONRESIDENTIAL_REQUIRED_ZONES,
-  TOD_PRECINCTS,
-  TOD_REGIMES,
-  TOD_TIERS,
-  INDUSTRIAL_ZONES,
-  BILL7_FAR,
-  BILL7_MAX_HEIGHT,
   residentialUse,
   todHeightLimit,
   todHeightPdt,
   todPlanCeiling,
   TOD_ELIGIBLE_DISTRICTS,
   TOD_MIN_LOT_SQFT,
-} from "./calculations/calc-shared";
+} from "./calculations/shared/tod";
+import {
+  baseFar,
+  calcFarBill6,
+  openSpaceBonus,
+  openSpaceBonusOver,
+  openSpaceRatio,
+  zoneHeightCap,
+} from "./calculations/shared/zoning";
+import {
+  TOD_PRECINCTS,
+  TOD_REGIMES,
+  TOD_TIERS,
+} from "./calculations/shared/types";
+import { PDT_FRONT_NO_PARKING_FT } from "./calculations/shared/zoning";
 import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
 import { assertValid, validateParcelRun } from "./validation";
 

@@ -1,17 +1,16 @@
 // The shared pro forma pipeline: income, IRR, soft costs, construction and permanent loans.
-// Part of the shared model (re-exported by ../calc-shared.ts).
+// Part of the shared model.
 
 import {
-  BICYCLE_PARKING,
   CONSTRUCTION_MGMT_RATE,
   DEFAULT_PROFIT_MARGIN,
   DEFAULT_TARGET_RETURN,
   FEES,
   FINANCING,
-  PARKING,
   sellingCosts,
   TIMING,
 } from "./constants";
+import { BICYCLE_PARKING, PARKING } from "./parking";
 import { type SoftCostBreakdown, type SoftCostInputs } from "./types";
 import { calcWaterFees, WSFC_WAIVER_UNIT_CAP } from "./water-charges";
 import {
@@ -27,7 +26,6 @@ import {
 export function calcParkingIncome(stalls: number): number {
   return stalls * PARKING.monthly_rent_per_stall * 12;
 }
-
 // bicycle parking: racks and lockers (their floor area is in the envelope)
 export function calcBicycleParkingCost(
   short_term: number,
@@ -38,7 +36,6 @@ export function calcBicycleParkingCost(
     long_term * BICYCLE_PARKING.long_term.cost_per_space
   );
 }
-
 // solve for IRR given a cash flow (monthly or annual)
 export function solveIRR(cashflows: number[], isMonthly: boolean): number {
   const hasPositive = cashflows.some((cf) => cf > 0);
@@ -84,12 +81,10 @@ export function solveIRR(cashflows: number[], isMonthly: boolean): number {
   }
   return annualize((lo + hi) / 2, isMonthly);
 }
-
 // a monthly rate as an annual one
-function annualize(r: number, isMonthly: boolean): number {
+export function annualize(r: number, isMonthly: boolean): number {
   return isMonthly ? Math.pow(1 + r, 12) - 1 : r;
 }
-
 // =========================================================
 // SHARED PIPELINE FUNCTIONS
 // =========================================================
@@ -159,7 +154,6 @@ export function calcSoftCosts(i: SoftCostInputs): SoftCostBreakdown {
 
   return { ...b, total: Object.values(b).reduce((s, v) => s + v, 0) };
 }
-
 // pre-development equity, monthly equity outflows during permitting
 export function calcPredevEquity(
   construct_cost: number,
@@ -182,7 +176,6 @@ export function calcPredevEquity(
     construction_equity,
   };
 }
-
 // equity-first draw schedule for a dev flip
 export function equityFirstDraws(
   equity_amount: number,
@@ -205,13 +198,11 @@ export function equityFirstDraws(
   draws[permitting_months] -= remaining;
   return draws;
 }
-
 // cumulative share of the construction loan drawn by progress point x (0-1)
 export function drawCurve(x: number): number {
   const t = Math.min(1, Math.max(0, x));
   return 3 * t * t - 2 * t * t * t;
 }
-
 // construction interest on an S-curve draw schedule to distribute the cashflow realistically
 export function calcConstructionInterest(
   loan_principal: number,
@@ -240,7 +231,6 @@ export function calcConstructionInterest(
 
   return { total_interest, final_principal: running_principal };
 }
-
 // lease-up & sales carry
 export function calcLeaseupCarry(
   principal: number,
@@ -292,7 +282,6 @@ export function calcLeaseupCarry(
     final_principal: running_principal,
   };
 }
-
 // developer RLV, maximum supportable land price (static residual)
 export function calcDevRLV(
   gdv: number,
@@ -341,7 +330,6 @@ export function calcDevRLV(
     rlv_sqft: Math.round(rlv_sqft * 100) / 100,
   };
 }
-
 // stabilized-year property tax (NOI is an after-tax figure)
 // programs with exemptions (Bill 7, TOD) pay tax on land only while the exemption runs
 export function calcPropertyTax(
@@ -354,7 +342,6 @@ export function calcPropertyTax(
     : land_value + improvement_value;
   return assessed * FINANCING.rpt_residential;
 }
-
 // split a whole building tax bill across the residential and retail NOI lines
 export function allocatePropertyTax(
   prop_tax: number,
@@ -366,7 +353,6 @@ export function allocatePropertyTax(
   const retail_tax = (prop_tax * retail_egi) / total;
   return { residential_tax: prop_tax - retail_tax, retail_tax };
 }
-
 // permanent loan
 // annual debt service per $1 borrowed at the permanent rate and amortization
 export function calcAnnualLoanConstant(
@@ -382,7 +368,6 @@ export function calcAnnualLoanConstant(
     (Math.pow(1 + monthly_r, n_pmts) - 1)
   );
 }
-
 // DSCR-implied take-out: the largest permanent loan whose annual debt service
 // stabilized NOI covers at min_dscr
 export function calcDscrMaxLoan(
@@ -396,7 +381,6 @@ export function calcDscrMaxLoan(
     ? noi / (min_dscr * annual_constant)
     : 0;
 }
-
 // Construction-loan sizing:
 // two loans, one for each framework the card reports
 // loan A (RLV basis): sized on construction cost only
@@ -434,7 +418,6 @@ export function sizeConstructionLoan(
     dscr_binds,
   };
 }
-
 export function calcPermanentLoan(
   loan_balance: number,
   noi: number,

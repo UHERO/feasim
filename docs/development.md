@@ -23,9 +23,10 @@ npm run check:package  # build, then check the package resolves for ESM, CommonJ
 
 | Change | Here |
 | --- | --- |
-| A rate, fee, cost or other constant | `src/calculations/shared/constants.ts` (water charges and HHFDC prices have their own files there) |
-| A step of one pathway's calculations | That pathway's `src/calculations/calc-*.ts` |
-| A calculation every pathway shares | `src/calculations/shared/`: `pipeline.ts` (income, IRR, costs, loans), `strategies.ts` (hold and flip), `massing.ts` (floor plates, podium), `zoning.ts`, `tod.ts` |
+| A rate, fee, cost or other constant | `src/calculations/shared/constants.ts`. Zoning, parking, unit-mix, water-charge and HHFDC-price values have their own files there (`zoning.ts`, `parking.ts`, `units.ts`, `water-charges.ts`, `hhfdc-prices.ts`) |
+| The order of the steps every pathway runs | `src/calculations/calc-pathway.ts` (`runPathway`) |
+| A rule only one pathway has | That pathway's `src/calculations/calc-*.ts`, which passes it to `runPathway` |
+| A calculation every pathway shares | `src/calculations/shared/`: `pipeline.ts` (income, IRR, costs, loans), `strategies.ts` (hold and flip), `massing.ts` (floor plates, podium), `zoning.ts` (FAR, coverage, retail), `parking.ts`, `units.ts` (unit mix, rents), `tod.ts` |
 | How a real parcel's height or FAR is set | `src/parcels.ts` (`pathwayEnvelope`) |
 | A default assumption | `src/defaults.ts`: `FEASIM_DEFAULTS` if every pathway shares it, otherwise the pathway's own (`BILL7_DEFAULTS`, ...). The calculators and the dashboard read it from there |
 | The feasibility verdict | `src/feasibility.ts` |
@@ -53,6 +54,18 @@ npm run report:changes -- v0.5.0       # against any git ref
 ```
 
 This writes `reports/snapshot-changes.html` and opens it. CI runs it on every pull request against the base branch. On the Node 24 run, CI puts a summary of the test report, including every vulnerability found, and of the snapshot changes on the run's page, and uploads both reports as the `test-reports` artifact. `reports/` is not committed.
+
+The two reports compare different things: `test-report.html` compares the code now with the snapshots saved in your checkout (did my change move any results?), and `snapshot-changes.html` compares this branch's saved snapshots with another branch's (what does this branch change?).
+
+The code is in `scripts/snapshot-report/`:
+
+| File | What it does |
+| --- | --- |
+| `reporter.js` | The Vitest reporter that writes `test-report.html` (set in `vitest.config.ts`) |
+| `compare-ref.js` | `npm run report:changes`: writes `snapshot-changes.html` |
+| `lib.js` | Shared by both: reads snapshot files, compares them field by field, renders the page |
+| `sections.js` | The test report's summary, issues, tests and npm audit sections |
+| `security.js` | Runs `npm audit` for the test report |
 
 ## Security checks
 

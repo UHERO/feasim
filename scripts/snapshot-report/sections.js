@@ -2,8 +2,8 @@
 // run, every test's result, and npm audit. HTML for the page, markdown for the
 // CI job summary.
 
-import { esc } from "./lib.mjs";
-import { SEVERITIES } from "./security.mjs";
+import { esc } from "./lib.js";
+import { SEVERITIES } from "./security.js";
 
 const fmtMs = (ms) =>
   ms == null
