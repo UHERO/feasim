@@ -29,9 +29,14 @@ Remember the historical ids: `bill6` is the Standard (post Ord. 26-7) pathway an
 
 UHERO's Housing Policy Simulator runs on this package, so a model change is made here and reaches the simulator when a new version is published.
 
-## Snapshot reports
+## Test report
 
-Every `npm test` also writes `reports/snapshot-report.html`: each stored snapshot against the values the code produces now. When a snapshot doesn't match, the page lists every field that changed, with the stored value, the new one, the change and the percentage, and a table of changes by field across all snapshots. The page opens in your browser when the run ends (not in CI or watch mode; set `REPORT_OPEN=0` to stop it). Look at what a change moved before running `npx vitest run -u` to accept it.
+Every `npm test` also writes `reports/test-report.html`. It opens in your browser when the run ends (not in CI or watch mode; set `REPORT_OPEN=0` to stop it). It has:
+
+- **Summary and issues**: a table of the results (tests, snapshots, npm audit) with the branch and commit, then each problem, worst first: failed tests, changed snapshots, skipped and slow tests, anything the tests wrote to stderr, vulnerabilities, and security checks that couldn't run.
+- **Tests**: each test file's passed, failed and skipped counts and time; every failure with its message, the project's lines of the stack and the expected/received diff; the slowest tests; the tests' console output; and every test with its result and time.
+- **npm audit**: every advisory in the installed dependencies, marked runtime or dev, with severity and fix. It needs the network and adds a few seconds; `REPORT_SECURITY=0 npm test` skips it, and watch mode always does. If it can't run, the report says why and the tests still pass. Dependabot and CodeQL results are in the repository's Security tab on GitHub.
+- **Snapshots**: each stored snapshot against the values the code produces now. When a snapshot doesn't match, the page lists every field that changed, with the stored value, the new one, the change and the percentage, and a table of changes by field across all snapshots. Look at what a change moved before running `npx vitest run -u` to accept it.
 
 To see what a branch changes against another, after the snapshots are updated:
 
@@ -40,11 +45,11 @@ npm run report:changes                 # against origin/main
 npm run report:changes -- v0.5.0       # against any git ref
 ```
 
-This writes `reports/snapshot-changes.html` and opens it. CI runs it on every pull request against the base branch, puts a summary on the run's page, and uploads both reports as the `snapshot-reports` artifact. `reports/` is not committed.
+This writes `reports/snapshot-changes.html` and opens it. CI runs it on every pull request against the base branch. On the Node 24 run, CI puts a summary of the test report, including every vulnerability found, and of the snapshot changes on the run's page, and uploads both reports as the `test-reports` artifact. `reports/` is not committed.
 
 ## Security checks
 
-CodeQL, dependency review, Dependabot and `npm audit` run in CI; see [SECURITY.md](../SECURITY.md) for what each covers and how to report a vulnerability.
+CodeQL, dependency review, Dependabot and `npm audit` run in CI; see [SECURITY.md](../SECURITY.md) for what each covers and how to report a vulnerability. npm audit's results are also in the test report.
 
 ## Keeping the Project View and Citywide View in agreement
 

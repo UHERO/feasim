@@ -264,38 +264,38 @@ function resultsTable(beforeRows, afterRows) {
   return `<div class="scroll"><table class="results"><thead><tr><th>Case</th>${cols.map(([, h]) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-/** one line per snapshot: rows, units, verdicts, values changed */
-function overview(snapshots) {
-  const line = (rows) => {
-    // a snapshot of totals only (one per TOD tier) counts each as a case
-    const onlyTotals = rows.every((r) => r.totals);
-    const totals = onlyTotals ? undefined : rows.find((r) => r.totals && r.cells.units != null);
-    const cases = onlyTotals ? rows : rows.filter((r) => !r.totals);
-    const units = totals ? totals.cells.units : cases.reduce((n, r) => n + (r.cells.max_units ?? r.cells.units ?? 0), 0);
-    const levels = { strong: 0, marginal: 0, poor: 0 };
-    if (totals) for (const k in levels) levels[k] = totals.cells[k] ?? 0;
-    else if (onlyTotals) for (const r of cases) for (const k in levels) levels[k] += r.cells[k] ?? 0;
-    else for (const r of cases) if (r.cells.level in levels) levels[r.cells.level]++;
-    return { cases: cases.length, units, ...levels };
-  };
-  const cell = (a, b, format = "int") =>
-    b === undefined || a === b ? fmtMetric(a, format) : `${fmtMetric(a, format)}<small>was ${fmtMetric(b, format)}${pctChange(b, a) === null ? "" : `, ${fmtPct(pctChange(b, a))}`}</small>`;
-  const body = snapshots
-    .filter((s) => s.afterRows?.length || s.beforeRows?.length)
-    .map((s) => {
-      const a = line(s.afterRows ?? s.beforeRows);
-      const b = s.status === "changed" && s.beforeRows ? line(s.beforeRows) : {};
-      const moved = (k) => (b[k] !== undefined && b[k] !== a[k] ? " moved" : "");
-      return `<tr><td class="case">${esc(s.key.replace(/ 1$/, ""))}<small>${esc(s.file)}</small></td><td class="num">${a.cases}</td><td class="num${moved("units")}">${cell(a.units, b.units)}</td><td class="num${moved("strong")}">${cell(a.strong, b.strong)}</td><td class="num${moved("marginal")}">${cell(a.marginal, b.marginal)}</td><td class="num${moved("poor")}">${cell(a.poor, b.poor)}</td><td class="num">${s.changes?.length ?? 0}</td></tr>`;
-    })
-    .join("");
-  return `<h2>Results</h2><p class="meta">Each snapshot's cases or parcels, the units they build and their verdicts. Open a snapshot below for every case's results.</p>
-<div class="scroll"><table class="results"><thead><tr><th>Snapshot</th><th>Cases</th><th>Units</th><th>Strong</th><th>Marginal</th><th>Poor</th><th>Values changed</th></tr></thead><tbody>${body}</tbody></table></div>`;
+/** a snapshot's totals: cases or parcels, units, verdicts */
+function snapshotTotals(rows) {
+  // a snapshot of totals only (one per TOD tier) counts each as a case
+  const onlyTotals = rows.every((r) => r.totals);
+  const totals = onlyTotals ? undefined : rows.find((r) => r.totals && r.cells.units != null);
+  const cases = onlyTotals ? rows : rows.filter((r) => !r.totals);
+  const units = totals ? totals.cells.units : cases.reduce((n, r) => n + (r.cells.max_units ?? r.cells.units ?? 0), 0);
+  const levels = { strong: 0, marginal: 0, poor: 0 };
+  if (totals) for (const k in levels) levels[k] = totals.cells[k] ?? 0;
+  else if (onlyTotals) for (const r of cases) for (const k in levels) levels[k] += r.cells[k] ?? 0;
+  else for (const r of cases) if (r.cells.level in levels) levels[r.cells.level]++;
+  return { cases: cases.length, units, ...levels };
+}
+
+const TOTAL_COLS = [["cases", "Cases"], ["units", "Units"], ["strong", "Strong"], ["marginal", "Marginal"], ["poor", "Poor"]];
+
+/** the totals cells of a snapshot's row, with the old value where one moved */
+function totalsCells(s) {
+  const rows = s.afterRows ?? s.beforeRows;
+  if (!rows?.length) return TOTAL_COLS.map(() => `<span class="num">—</span>`).join("");
+  const a = snapshotTotals(rows);
+  const b = s.status === "changed" && s.beforeRows ? snapshotTotals(s.beforeRows) : {};
+  return TOTAL_COLS.map(([k]) => {
+    if (b[k] === undefined || b[k] === a[k]) return `<span class="num">${fmtMetric(a[k], "int")}</span>`;
+    const p = pctChange(b[k], a[k]);
+    return `<span class="num moved ${a[k] > b[k] ? "up" : "down"}">${fmtMetric(a[k], "int")}<small>was ${fmtMetric(b[k], "int")}${p === null ? "" : `, ${fmtPct(p)}`}</small></span>`;
+  }).join("");
 }
 
 // ── rendering ─────────────────────────────────────────────────────────────
 
-const esc = (v) =>
+export const esc = (v) =>
   String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const show = (v) => (v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 const fmtPct = (p) => (p === null ? "—" : `${p > 0 ? "+" : ""}${p.toFixed(2)}%`);
@@ -315,8 +315,10 @@ function changeRows(changes) {
 }
 
 /** The whole report as one HTML page. `snapshots`: { file, key, status, changes?,
- *  compared? }, status one of match, changed, added, removed, not run. */
-export function renderReport({ title, subtitle, snapshots: input, notes = [] }) {
+ *  compared? }, status one of match, changed, added, removed, not run.
+ *  `cards` go before the snapshot cards, and `prelude` (HTML: the notable
+ *  results, tests and security checks) before the snapshot sections. */
+export function renderReport({ title, subtitle, snapshots: input, notes = [], cards: lead = [], prelude = "", header = "" }) {
   // each snapshot's key results, before and after (`before` and `after` are
   // the serialized values; a snapshot that matched passes the same for both)
   const rowsOf = (text) => {
@@ -330,6 +332,7 @@ export function renderReport({ title, subtitle, snapshots: input, notes = [] }) 
   const statusOrder = { changed: 0, added: 1, removed: 2, "not run": 3, match: 4 };
   const sorted = [...snapshots].sort((a, b) => statusOrder[a.status] - statusOrder[b.status] || a.file.localeCompare(b.file));
   const cards = [
+    ...lead,
     ["Snapshots", snapshots.length],
     ["Changed", count("changed")],
     ["Values changed", changedValues],
@@ -352,14 +355,14 @@ export function renderReport({ title, subtitle, snapshots: input, notes = [] }) 
              <div class="scroll"><table><thead><tr><th>Field</th><th>Before</th><th>After</th><th>Change</th><th>%</th></tr></thead><tbody>${changeRows(s.changes)}</tbody></table></div></details>`
           : "";
       const body = `<p class="meta">${status}</p>${results}${changes}`;
-      return `<details class="snap ${s.status.replace(" ", "-")}"${s.status === "changed" ? " open" : ""}><summary><span class="badge">${esc(s.status)}</span> <span class="file">${esc(s.file)}</span> ${esc(s.key)}${n ? ` <span class="n">${n}</span>` : ""}</summary>${body}</details>`;
+      return `<details class="snap ${s.status.replace(" ", "-")}"${s.status === "changed" ? " open" : ""}><summary class="row"><span class="name"><span class="badge">${esc(s.status)}</span> ${esc(s.key.replace(/ 1$/, ""))}<small>${esc(s.file)}</small></span>${totalsCells(s)}<span class="num${n ? " n" : ""}">${n}</span></summary>${body}</details>`;
     })
     .join("\n");
   const fieldRow = (f) => `<tr><td class="path">${esc(f.field)}</td><td class="num">${f.count}</td><td class="num">${f.up}</td><td class="num">${f.down}</td><td class="num">${fmtPct(f.meanPct)}</td><td class="num">${f.maxAbsPct === null ? "—" : `${f.maxAbsPct.toFixed(2)}%`}</td></tr>`;
   const fieldHead = `<thead><tr><th>Field</th><th>Changed</th><th>Up</th><th>Down</th><th>Mean %</th><th>Largest %</th></tr></thead>`;
   const TOP_FIELDS = 15;
   const fieldTable = fields.length
-    ? `<h2>Changes by field</h2><p class="meta">Numeric changes grouped by field name, across every snapshot; the ${Math.min(TOP_FIELDS, fields.length)} most often changed.</p>
+    ? `<h3>Changes by field</h3><p class="meta">Numeric changes grouped by field name, across every snapshot; the ${Math.min(TOP_FIELDS, fields.length)} most often changed.</p>
        <table class="fields">${fieldHead}<tbody>${fields.slice(0, TOP_FIELDS).map(fieldRow).join("")}</tbody></table>
        ${fields.length > TOP_FIELDS ? `<details class="all"><summary>All ${fields.length} fields</summary><table class="fields">${fieldHead}<tbody>${fields.slice(TOP_FIELDS).map(fieldRow).join("")}</tbody></table></details>` : ""}`
     : "";
@@ -367,30 +370,45 @@ export function renderReport({ title, subtitle, snapshots: input, notes = [] }) 
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
-:root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#e3e3e3;--card:#f6f6f6;--up:#e7f6ec;--down:#fdecec;--add:#e8f0fe;--del:#f3f3f3;--accent:#2563eb}
-@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--muted:#999;--line:#333;--card:#1e1e1e;--up:#123320;--down:#3a1717;--add:#16243f;--del:#222;--accent:#7aa2ff}}
-*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto}h1{margin:0 0 4px;font-size:22px}h2{margin:28px 0 4px;font-size:17px}.meta{color:var(--muted);margin:4px 0 10px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}.card{background:var(--card);border-radius:8px;padding:10px 12px}.card b{display:block;font-size:22px}
-input{width:100%;padding:8px 10px;margin:8px 0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
-details.snap{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 10px}summary{cursor:pointer;overflow-wrap:anywhere}
-.badge{display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:1px 6px;border-radius:4px;background:var(--card)}
-.changed .badge{background:var(--down)}.match .badge{background:var(--up)}.file{color:var(--muted)}.n{color:var(--accent);font-weight:600}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-td.num,th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.path{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
-tr.up{background:var(--up)}tr.down{background:var(--down)}tr.add{background:var(--add)}tr.del{background:var(--del)}ul{padding-left:18px}
-table.results td.case{min-width:220px;overflow-wrap:anywhere}td small{display:block;color:var(--muted);font-size:11px;font-weight:400}
-td.moved{font-weight:600}td.moved.up{background:var(--up)}td.moved.down{background:var(--down)}td.moved.chg{background:var(--add)}tr.total td{font-weight:600;border-top:2px solid var(--line)}
-.lvl{display:inline-block;padding:0 6px;border-radius:4px;font-size:12px}.lvl.strong{background:#22c55e33}.lvl.marginal{background:#facc1544}.lvl.poor{background:#ef444433}
-details.all{margin:10px 0 4px}details.all>summary{color:var(--accent)}main{max-width:1400px}
+:root{--bg:#fff;--fg:#222;--muted:#6a6a6a;--line:#ddd;--up:#e9f5ec;--down:#fbeaea;--add:#eaf0fb;--del:#f2f2f2;--link:#0b57d0;--red:#c62828;--amber:#9a6700;--green:#1a7f37}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#e6e6e6;--muted:#9a9a9a;--line:#383838;--up:#15301d;--down:#3a1a1a;--add:#172540;--del:#232323;--link:#8ab4f8;--red:#ff7b72;--amber:#d29922;--green:#56d364}}
+*{box-sizing:border-box}body{margin:0;padding:20px 24px 48px;background:var(--bg);color:var(--fg);font:13px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1200px;margin:0 auto}h1{margin:0;font-size:18px;font-weight:600}
+h2{margin:28px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}h3{margin:16px 0 6px;font-size:13px;font-weight:600}
+.meta{color:var(--muted);margin:2px 0 8px}a{color:var(--link)}code,pre,.mono,td.path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+pre{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}ul,ol{padding-left:20px;margin:6px 0}li{margin:2px 0}
+.cards{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0;color:var(--muted)}.card b{color:var(--fg);font-weight:600;margin-right:4px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:3px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--muted);font-size:12px}
+td.num,th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.path{overflow-wrap:anywhere}td small{display:block;color:var(--muted);font-size:11px}
+table.kv{width:auto;margin:12px 0}table.kv th{text-align:left;padding-right:24px;font-size:13px;color:var(--fg)}table.kv td{text-align:left}
+.scroll{overflow-x:auto}tr.up{background:var(--up)}tr.down{background:var(--down)}tr.add{background:var(--add)}tr.del{background:var(--del)}
+table.results td.case{min-width:220px;overflow-wrap:anywhere}td.moved{font-weight:600}td.moved.up{background:var(--up)}td.moved.down{background:var(--down)}td.moved.chg{background:var(--add)}tr.total td{font-weight:600;border-top:1px solid var(--fg)}
+input{width:100%;max-width:480px;padding:4px 6px;margin:4px 0 10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit}
+summary{cursor:pointer;overflow-wrap:anywhere}details{margin:0}details>summary{padding:3px 0}
+details.snap,details.fail{border-bottom:1px solid var(--line);padding:2px 0}details[open].snap,details[open].fail{padding-bottom:8px}
+details.all{margin:8px 0}details.all>summary{color:var(--link)}.file{color:var(--muted)}.n{color:var(--muted)}
+.badge,.st,.sev,.lv{font-size:12px;font-weight:600}.badge{color:var(--muted)}.changed .badge{color:var(--amber)}.match .badge{color:var(--green)}
+.st.passed,.lv.ok{color:var(--green)}.st.failed,.lv.bad,td.bad{color:var(--red)}.st.skipped,.st.todo,.lv.info{color:var(--muted)}.lv.warn{color:var(--amber)}
+.sev.critical,.sev.high{color:var(--red)}.sev.moderate{color:var(--amber)}.sev.low,.sev.info{color:var(--muted)}
+.lvl{font-weight:600}.lvl.strong{color:var(--green)}.lvl.marginal{color:var(--amber)}.lvl.poor{color:var(--red)}
+ul.notes{list-style:none;padding:0}ul.notes li{padding:2px 0}ul.notes .lv{display:inline-block;width:64px}
+#list{min-width:820px}.row{display:grid;grid-template-columns:minmax(0,1fr) repeat(6,92px);gap:0 8px;align-items:start}
+.row.head{font-weight:600;color:var(--muted);font-size:12px;padding:3px 0 3px 16px;border-bottom:1px solid var(--line)}
+.row .num{text-align:right;font-variant-numeric:tabular-nums}.row .name{overflow-wrap:anywhere}.row small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.row .moved{font-weight:600}.row .moved.up{background:var(--up)}.row .moved.down{background:var(--down)}
+details.snap>summary.row{list-style:none;padding:4px 0 4px 16px;position:relative}details.snap>summary.row::-webkit-details-marker{display:none}
+details.snap>summary.row::before{content:"▸";position:absolute;left:2px;top:4px;color:var(--muted)}details[open].snap>summary.row::before{content:"▾"}
+details.snap>summary.row:hover{background:var(--del)}details.snap>summary.row~*{margin-left:16px}
+.err{margin:4px 0 8px 14px}
 </style></head><body><main>
 <h1>${esc(title)}</h1><p class="meta">${esc(subtitle)}</p>
-<div class="cards">${cards.map(([k, v]) => `<div class="card"><b>${v}</b>${esc(k)}</div>`).join("")}</div>
+${header || `<div class="cards">${cards.map(([k, v]) => `<span class="card"><b>${v}</b>${esc(k.toLowerCase())}</span>`).join("")}</div>`}
 ${notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-${overview(snapshots)}
+${prelude}
+<h2>Snapshots</h2><p class="meta">One row per stored snapshot: its cases or parcels, units and verdicts. Expand a row for each case's results${count("changed") ? " and every changed field" : ""}.</p>
 <div class="scroll">${fieldTable}</div>
-<h2>Snapshots</h2><input id="q" type="search" placeholder="Filter fields or snapshots, e.g. max_units or tmk=17003028">
-<div class="scroll" id="list">${sections}</div>
+<input id="q" type="search" placeholder="Filter, e.g. max_units or tmk=17003028">
+<div class="scroll" id="list"><div class="row head"><span class="name">Snapshot</span>${TOTAL_COLS.map(([, h]) => `<span class="num">${h}</span>`).join("")}<span class="num">Values changed</span></div>${sections}</div>
 </main><script>
 const q=document.getElementById("q");q.addEventListener("input",()=>{const t=q.value.toLowerCase();
 for(const d of document.querySelectorAll("details.snap")){let any=!t||d.querySelector("summary").textContent.toLowerCase().includes(t);

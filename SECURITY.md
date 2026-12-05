@@ -20,4 +20,5 @@ The package is a calculation library: it reads no files, environment or network,
 - **Dependency review** blocks a PR that adds a dependency with a known high or critical vulnerability.
 - **Dependabot** opens weekly PRs for outdated or vulnerable dev dependencies and actions.
 - **npm audit** checks the runtime dependencies (there are none today) on every CI run.
+- **The test report** (`reports/test-report.html`, written by `npm test` and uploaded by CI as the `test-reports` artifact) lists every npm audit advisory, runtime and dev, with a summary on each CI run's page. Dependabot and CodeQL results are in the repository's Security tab.
 - Workflows run with read-only tokens except where a job needs more, and npm publishing uses trusted publishing (OIDC) with provenance, not a stored token.

@@ -1,9 +1,5 @@
 // Input validation and JSON Schemas for the model's inputs.
-//
-// The model itself never checks its inputs: an unknown value falls back to a
-// default or builds nothing, silently (see the README's "Input values"). An app
-// or API that takes inputs from users validates them here first.
-//
+
 // Each input is described once, in INPUT_FIELDS and PARCEL_FIELDS. Their types
 // are tied to SliderInputs and Parcel, so adding, removing or retyping an input
 // without updating its spec fails the typecheck. validateInputs and the JSON
@@ -52,7 +48,7 @@ export const UNIT_TYPES: readonly string[] = Object.keys(UNIT_MIX);
 /** The AMI levels `affordable_ami` and `market_ami` take: "ami_10" to
  *  "ami_140", the brackets of the HHFDC income limits. */
 export const AMI_LEVELS: readonly string[] = Object.keys(INCOME_LIMITS).map(
-  (pct) => `ami_${pct}`
+  (pct) => `ami_${pct}`,
 );
 
 /** The rail station areas `station_area` takes (the keys of TOD_PLAN_STANDARDS). */
@@ -121,132 +117,335 @@ export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
   zone_class: {
     type: "string",
     enum: ZONE_CLASSES,
-    description: 'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
+    description:
+      'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
   },
   // 0 or below builds nothing; the Citywide View's levers can take a parcel there
-  height_limit: { type: "number", description: "Height limit, ft. Overrides the pathway's envelope; 0 or below builds nothing." },
-  max_far: { type: "number", description: "Floor area ratio. Overrides the pathway's envelope; 0 or below builds nothing." },
+  height_limit: {
+    type: "number",
+    description:
+      "Height limit, ft. Overrides the pathway's envelope; 0 or below builds nothing.",
+  },
+  max_far: {
+    type: "number",
+    description:
+      "Floor area ratio. Overrides the pathway's envelope; 0 or below builds nothing.",
+  },
   floor_height: { ...POSITIVE, description: "Floor-to-floor height, ft." },
   setback: { ...NON_NEGATIVE, description: "Front, side and rear yards, ft." },
   coverage: {
     type: "number",
     exclusiveMin: 0,
     max: 1,
-    description: "Lot coverage limit, as a share of the lot. Overrides the zone's.",
+    description:
+      "Lot coverage limit, as a share of the lot. Overrides the zone's.",
   },
-  stepback_trigger_ft: { ...NON_NEGATIVE, description: "Building height that triggers the height step-back, ft." },
-  stepback_above_ft: { ...NON_NEGATIVE, description: "Height above which storeys step back, ft." },
-  stepback_ft_per_10ft: { ...NON_NEGATIVE, description: "Extra side and rear setback per 10 ft of height above it, ft." },
-  open_space_bonus: { ...NON_NEGATIVE, description: "Open-space FAR bonus taken (B-2, BMX-3, BMX-4)." },
-  far_without_bonus: { ...NON_NEGATIVE, description: "FAR without the open-space bonus, where it isn't max_far less the bonus." },
+  stepback_trigger_ft: {
+    ...NON_NEGATIVE,
+    description: "Building height that triggers the height step-back, ft.",
+  },
+  stepback_above_ft: {
+    ...NON_NEGATIVE,
+    description: "Height above which storeys step back, ft.",
+  },
+  stepback_ft_per_10ft: {
+    ...NON_NEGATIVE,
+    description:
+      "Extra side and rear setback per 10 ft of height above it, ft.",
+  },
+  open_space_bonus: {
+    ...NON_NEGATIVE,
+    description: "Open-space FAR bonus taken (B-2, BMX-3, BMX-4).",
+  },
+  far_without_bonus: {
+    ...NON_NEGATIVE,
+    description:
+      "FAR without the open-space bonus, where it isn't max_far less the bonus.",
+  },
   open_space_bonus_mode: {
     type: "string",
     enum: OPEN_SPACE_BONUS_MODES,
-    description: '"auto" takes the open-space bonus where it raises the residual land value; "on" always; "off" never.',
+    description:
+      '"auto" takes the open-space bonus where it raises the residual land value; "on" always; "off" never.',
   },
-  front_no_parking_ft: { ...NON_NEGATIVE, description: "TOD special districts: no ground-floor parking within this distance of the front lot line, ft." },
-  max_units: { ...NON_NEGATIVE, integer: true, description: "A cap on the unit count." },
-  bmx3_uses: { type: "boolean", description: "An approved IPD-T project, which takes BMX-3 uses (§ 21-9.100-5(d)(1))." },
+  front_no_parking_ft: {
+    ...NON_NEGATIVE,
+    description:
+      "TOD special districts: no ground-floor parking within this distance of the front lot line, ft.",
+  },
+  max_units: {
+    ...NON_NEGATIVE,
+    integer: true,
+    description: "A cap on the unit count.",
+  },
+  bmx3_uses: {
+    type: "boolean",
+    description:
+      "An approved IPD-T project, which takes BMX-3 uses (§ 21-9.100-5(d)(1)).",
+  },
   business_housing: {
     type: "string",
     enum: ["auto", ...BUSINESS_HOUSING_OPTIONS],
-    description: 'B-1 and B-2 (§ 21-5.50-1(c)): "above" puts all housing above a nonresidential use, "min_floor_area" builds the minimum nonresidential floor area; "auto" keeps the better.',
+    description:
+      'B-1 and B-2 (§ 21-5.50-1(c)): "above" puts all housing above a nonresidential use, "min_floor_area" builds the minimum nonresidential floor area; "auto" keeps the better.',
   },
 
   // ── program ──────────────────────────────────────────────────────────
   unit_type: {
     type: "string",
     enum: UNIT_TYPES,
-    description: 'Unit mix, such as "studio50_1br50" (half studios, half one-bedrooms).',
+    description:
+      'Unit mix, such as "studio50_1br50" (half studios, half one-bedrooms).',
   },
-  affordable_ami: { type: "string", enum: AMI_LEVELS, description: 'Rent level of affordable units, such as "ami_80".' },
-  market_ami: { type: "string", enum: AMI_LEVELS, description: 'Rent level standing in for market rent, such as "ami_120".' },
-  affordability: { ...FRACTION, description: "201H: share of units affordable; 0.51 or more." },
-  rental_split: { ...FRACTION, description: "Share of units for rent. Every pathway is 100% rental." },
-  sale_split: { ...FRACTION, description: "Share of units for sale. Every pathway is 100% rental." },
-  market_price: { ...NON_NEGATIVE, description: "Market sale price per unit, $." },
-  building_area_per_unit: { ...POSITIVE, description: "Bill 7: one unit per this much permitted floor area, sq ft." },
+  affordable_ami: {
+    type: "string",
+    enum: AMI_LEVELS,
+    description: 'Rent level of affordable units, such as "ami_80".',
+  },
+  market_ami: {
+    type: "string",
+    enum: AMI_LEVELS,
+    description: 'Rent level standing in for market rent, such as "ami_120".',
+  },
+  affordability: {
+    ...FRACTION,
+    description: "201H: share of units affordable; 0.51 or more.",
+  },
+  rental_split: {
+    ...FRACTION,
+    description: "Share of units for rent. Every pathway is 100% rental.",
+  },
+  sale_split: {
+    ...FRACTION,
+    description: "Share of units for sale. Every pathway is 100% rental.",
+  },
+  market_price: {
+    ...NON_NEGATIVE,
+    description: "Market sale price per unit, $.",
+  },
+  building_area_per_unit: {
+    ...POSITIVE,
+    description: "Bill 7: one unit per this much permitted floor area, sq ft.",
+  },
 
   // ── retail and parking ───────────────────────────────────────────────
-  include_retail: { type: "boolean", description: "Build ground-floor retail where the zone permits it." },
-  retail_share: { ...FRACTION, description: "Ground-floor retail, as a share of the ground floor." },
-  retail_rent: { ...NON_NEGATIVE, description: "Retail rent, $ per sq ft per month." },
-  parking_ratio: { ...NON_NEGATIVE, description: "Stalls per unit. Unset: the Article 6 minimum." },
-  parking_exempt: { type: "boolean", description: "No off-street parking required (§ 21-6.20(a))." },
+  include_retail: {
+    type: "boolean",
+    description: "Build ground-floor retail where the zone permits it.",
+  },
+  retail_share: {
+    ...FRACTION,
+    description: "Ground-floor retail, as a share of the ground floor.",
+  },
+  retail_rent: {
+    ...NON_NEGATIVE,
+    description: "Retail rent, $ per sq ft per month.",
+  },
+  parking_ratio: {
+    ...NON_NEGATIVE,
+    description: "Stalls per unit. Unset: the Article 6 minimum.",
+  },
+  parking_exempt: {
+    type: "boolean",
+    description: "No off-street parking required (§ 21-6.20(a)).",
+  },
 
   // ── costs and fees ───────────────────────────────────────────────────
-  hard_cost_per_sqft: { ...NON_NEGATIVE, description: "Construction cost, $ per sq ft of building." },
-  land_cost: { ...NON_NEGATIVE, description: "Land price, $ per sq ft of lot." },
-  impact_fee: { ...NON_NEGATIVE, description: "School impact fee, $ per chargeable unit." },
+  hard_cost_per_sqft: {
+    ...NON_NEGATIVE,
+    description: "Construction cost, $ per sq ft of building.",
+  },
+  land_cost: {
+    ...NON_NEGATIVE,
+    description: "Land price, $ per sq ft of lot.",
+  },
+  impact_fee: {
+    ...NON_NEGATIVE,
+    description: "School impact fee, $ per chargeable unit.",
+  },
   waivable_fee_basis: {
     type: "string",
     enum: FEE_BASES,
-    description: "Which units pay the waivable fees: all_units, market_units or none.",
+    description:
+      "Which units pay the waivable fees: all_units, market_units or none.",
   },
-  park: { type: "string", enum: PARK_OPTIONS, description: "Park dedication: in_lieu (pay the fee) or exempt." },
+  park: {
+    type: "string",
+    enum: PARK_OPTIONS,
+    description: "Park dedication: in_lieu (pay the fee) or exempt.",
+  },
   grant_type: {
     type: "string",
     enum: GRANT_TYPES,
     description: "Bill 7 grant: post_construct, pre_construct or none.",
   },
-  grant_amount: { ...NON_NEGATIVE, description: "Bill 7 grant per unit, $. Unset: the ordinance amount for the grant type." },
-  grant_units: { type: "string", enum: GRANT_UNITS, description: "Bill 7: the units the pre-construction subsidy pays on." },
-  prevailing_wage_premium: { ...NON_NEGATIVE, description: "Bill 7 pre-construction: extra cost of on-site labor at prevailing wages, as a share." },
-  onsite_labor_share: { ...FRACTION, description: "Bill 7 pre-construction: on-site labor as a share of hard cost." },
+  grant_amount: {
+    ...NON_NEGATIVE,
+    description:
+      "Bill 7 grant per unit, $. Unset: the ordinance amount for the grant type.",
+  },
+  grant_units: {
+    type: "string",
+    enum: GRANT_UNITS,
+    description: "Bill 7: the units the pre-construction subsidy pays on.",
+  },
+  prevailing_wage_premium: {
+    ...NON_NEGATIVE,
+    description:
+      "Bill 7 pre-construction: extra cost of on-site labor at prevailing wages, as a share.",
+  },
+  onsite_labor_share: {
+    ...FRACTION,
+    description:
+      "Bill 7 pre-construction: on-site labor as a share of hard cost.",
+  },
 
   // ── timing ───────────────────────────────────────────────────────────
-  permitting_months: { ...NON_NEGATIVE, description: "Permitting period, months." },
-  const_months: { ...NON_NEGATIVE, description: "Construction period, months. 0 or unset takes the default." },
-  leaseup_months: { ...NON_NEGATIVE, description: "Lease-up period, months. Unset: from the absorption rate." },
+  permitting_months: {
+    ...NON_NEGATIVE,
+    description: "Permitting period, months.",
+  },
+  const_months: {
+    ...NON_NEGATIVE,
+    description: "Construction period, months. 0 or unset takes the default.",
+  },
+  leaseup_months: {
+    ...NON_NEGATIVE,
+    description: "Lease-up period, months. Unset: from the absorption rate.",
+  },
 
   // ── operations and value ─────────────────────────────────────────────
-  opex_ratio: { ...FRACTION, description: "Operating expenses as a share of effective gross income, excluding property tax." },
-  cap_rate: { ...POSITIVE, description: "Market cap rate (0.051 = 5.1%). Unset: the model's 5.1%." },
+  opex_ratio: {
+    ...FRACTION,
+    description:
+      "Operating expenses as a share of effective gross income, excluding property tax.",
+  },
+  cap_rate: {
+    ...POSITIVE,
+    description: "Market cap rate (0.051 = 5.1%). Unset: the model's 5.1%.",
+  },
 
   // ── financing ────────────────────────────────────────────────────────
-  equity: { ...FRACTION, description: "Developer equity share of total cost (a floor)." },
-  construction_rate: { ...NON_NEGATIVE, description: "Construction loan interest rate, annual." },
-  permanent_rate: { ...POSITIVE, description: "Permanent loan interest rate, annual. Above 0." },
-  amort_years: { ...POSITIVE, description: "Permanent loan amortization, years. Above 0." },
-  min_dscr: { ...POSITIVE, description: "Minimum debt service coverage ratio for the permanent loan." },
-  hold_years: { ...NON_NEGATIVE, description: "Hold period, years. 0 selects the dev flip strategy." },
-  mortgage: { type: "number", deprecated: true, description: "Not read by the model; the permanent loan rate is permanent_rate." },
+  equity: {
+    ...FRACTION,
+    description: "Developer equity share of total cost (a floor).",
+  },
+  construction_rate: {
+    ...NON_NEGATIVE,
+    description: "Construction loan interest rate, annual.",
+  },
+  permanent_rate: {
+    ...POSITIVE,
+    description: "Permanent loan interest rate, annual. Above 0.",
+  },
+  amort_years: {
+    ...POSITIVE,
+    description: "Permanent loan amortization, years. Above 0.",
+  },
+  min_dscr: {
+    ...POSITIVE,
+    description: "Minimum debt service coverage ratio for the permanent loan.",
+  },
+  hold_years: {
+    ...NON_NEGATIVE,
+    description: "Hold period, years. 0 selects the dev flip strategy.",
+  },
+  mortgage: {
+    type: "number",
+    deprecated: true,
+    description:
+      "Not read by the model; the permanent loan rate is permanent_rate.",
+  },
 
   // ── developer returns ────────────────────────────────────────────────
-  target_return: { ...NON_NEGATIVE, description: "Annual return carrying the land in the residual land value (0.115 = 11.5%)." },
-  profit_margin: { ...NON_NEGATIVE, description: "Developer profit as a share of project cost." },
-  target_spread: { type: "number", description: "Return-on-cost target over the cap rate (0.015 = 1.5 points)." },
+  target_return: {
+    ...NON_NEGATIVE,
+    description:
+      "Annual return carrying the land in the residual land value (0.115 = 11.5%).",
+  },
+  profit_margin: {
+    ...NON_NEGATIVE,
+    description: "Developer profit as a share of project cost.",
+  },
+  target_spread: {
+    type: "number",
+    description:
+      "Return-on-cost target over the cap rate (0.015 = 1.5 points).",
+  },
 };
 
 /** Every parcel field `calcParcel` reads (Parcel). */
 export const PARCEL_FIELDS: FieldSpecs<Parcel> = {
-  tmk: { type: "string", description: "An ID such as the tax map key, copied onto the result." },
+  tmk: {
+    type: "string",
+    description: "An ID such as the tax map key, copied onto the result.",
+  },
   lot_sqft: { ...POSITIVE, required: true, description: "Lot area, sq ft." },
   zone_class: {
     type: "string",
     enum: ZONE_CLASSES,
     required: true,
-    description: 'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
+    description:
+      'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
   },
-  height: { ...NON_NEGATIVE, required: true, description: "Height limit, ft. 0 if unknown: the pathway's default is used." },
+  height: {
+    ...NON_NEGATIVE,
+    required: true,
+    description:
+      "Height limit, ft. 0 if unknown: the pathway's default is used.",
+  },
   tod_regime: {
     type: "string",
     enum: TOD_REGIMES,
-    description: "pdt (in an adopted TOD special district) or ipdt (elsewhere). Leave out if the lot can't get a TOD permit.",
+    description:
+      "pdt (in an adopted TOD special district) or ipdt (elsewhere). Leave out if the lot can't get a TOD permit.",
   },
-  slu_urban: { type: "boolean", description: "Entirely in the State Land Use urban district." },
-  tod_map_bonus_height: { ...NON_NEGATIVE, description: "PD-T: the bonus height in parentheses on the TOD zoning map, ft." },
-  station_area: { type: "string", enum: STATION_AREAS, description: "The rail station area." },
-  tod_precinct: { type: "string", enum: TOD_PRECINCTS, description: '"core" (within 1/4 mile of the station) or "tiz" (1/4 to 1/2 mile).' },
-  parking_exempt: { type: "boolean", description: "No off-street parking required (§ 21-6.20(a))." },
+  slu_urban: {
+    type: "boolean",
+    description: "Entirely in the State Land Use urban district.",
+  },
+  tod_map_bonus_height: {
+    ...NON_NEGATIVE,
+    description:
+      "PD-T: the bonus height in parentheses on the TOD zoning map, ft.",
+  },
+  station_area: {
+    type: "string",
+    enum: STATION_AREAS,
+    description: "The rail station area.",
+  },
+  tod_precinct: {
+    type: "string",
+    enum: TOD_PRECINCTS,
+    description:
+      '"core" (within 1/4 mile of the station) or "tiz" (1/4 to 1/2 mile).',
+  },
+  parking_exempt: {
+    type: "boolean",
+    description: "No off-street parking required (§ 21-6.20(a)).",
+  },
 };
 
 /** Every TOD option `calcParcel` takes (TodEnvelopeOpts). */
 export const TOD_OPTION_FIELDS: FieldSpecs<TodEnvelopeOpts> = {
-  tier: { type: "string", enum: TOD_TIERS, description: "The TOD permit tier to run." },
-  density_bonus: { ...NON_NEGATIVE, description: "IPD-T: § 21-3.120-2(b) bonus, in FAR." },
-  map_bonus_height: { ...NON_NEGATIVE, description: "PD-T: the TOD zoning map's parenthetical height, ft." },
-  generous_height: { type: "boolean", description: "PD-T approval without a parenthetical: the major permit height." },
+  tier: {
+    type: "string",
+    enum: TOD_TIERS,
+    description: "The TOD permit tier to run.",
+  },
+  density_bonus: {
+    ...NON_NEGATIVE,
+    description: "IPD-T: § 21-3.120-2(b) bonus, in FAR.",
+  },
+  map_bonus_height: {
+    ...NON_NEGATIVE,
+    description: "PD-T: the TOD zoning map's parenthetical height, ft.",
+  },
+  generous_height: {
+    type: "boolean",
+    description:
+      "PD-T approval without a parenthetical: the major permit height.",
+  },
 };
 
 // =========================================================================
@@ -263,7 +462,10 @@ export interface ValidationResult {
   errors: ValidationIssue[];
 }
 
-type AnySpecs = Record<string, (NumberField | BooleanField | StringField) & { required?: true }>;
+type AnySpecs = Record<
+  string,
+  (NumberField | BooleanField | StringField) & { required?: true }
+>;
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -274,7 +476,11 @@ function editDistance(a: string, b: string): number {
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
     for (let j = 1; j <= b.length; j++)
-      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row[j] = Math.min(
+        prev[j] + 1,
+        row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
     prev = row;
   }
   return prev[b.length];
@@ -286,7 +492,7 @@ function editDistance(a: string, b: string): number {
 function closeMatch(
   value: string,
   allowed: readonly string[],
-  { typos = false } = {}
+  { typos = false } = {},
 ): string | undefined {
   const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, "");
   const same = allowed.find((a) => norm(a) === norm(value));
@@ -313,21 +519,25 @@ function checkField(spec: AnySpecs[string], value: unknown): string | null {
     }
     return null;
   }
-  if (typeof value !== "number" || !Number.isFinite(value)) return "must be a finite number";
+  if (typeof value !== "number" || !Number.isFinite(value))
+    return "must be a finite number";
   if (spec.integer && !Number.isInteger(value)) return "must be a whole number";
-  if (spec.min != null && value < spec.min) return `must be at least ${spec.min}`;
+  if (spec.min != null && value < spec.min)
+    return `must be at least ${spec.min}`;
   if (spec.exclusiveMin != null && value <= spec.exclusiveMin)
     return `must be above ${spec.exclusiveMin}`;
-  if (spec.max != null && value > spec.max) return `must be at most ${spec.max}`;
+  if (spec.max != null && value > spec.max)
+    return `must be at most ${spec.max}`;
   return null;
 }
 
 function validateAgainst(
   specs: AnySpecs,
   value: unknown,
-  { partial = false } = {}
+  { partial = false } = {},
 ): ValidationIssue[] {
-  if (!isPlainObject(value)) return [{ field: "", message: "must be an object" }];
+  if (!isPlainObject(value))
+    return [{ field: "", message: "must be an object" }];
   const errors: ValidationIssue[] = [];
   for (const [field, v] of Object.entries(value)) {
     // own fields only: "constructor" or "__proto__" is not an input
@@ -336,7 +546,9 @@ function validateAgainst(
       const hint = closeMatch(field, Object.keys(specs), { typos: true });
       errors.push({
         field,
-        message: hint ? `is not a model input; did you mean "${hint}"?` : "is not a model input",
+        message: hint
+          ? `is not a model input; did you mean "${hint}"?`
+          : "is not a model input",
       });
       continue;
     }
@@ -353,7 +565,10 @@ function validateAgainst(
 }
 
 /** rules across fields, for a known program */
-function crossFieldErrors(program: unknown, inputs: Record<string, unknown>): ValidationIssue[] {
+function crossFieldErrors(
+  program: unknown,
+  inputs: Record<string, unknown>,
+): ValidationIssue[] {
   const errors: ValidationIssue[] = [];
   const affordability = inputs.affordability;
   if (
@@ -376,15 +591,22 @@ const result = (errors: ValidationIssue[]): ValidationResult => ({
 /** Check a full set of model inputs, as `calcSingle` takes them. */
 export function validateInputs(inputs: unknown): ValidationResult {
   const errors = validateAgainst(INPUT_FIELDS as AnySpecs, inputs);
-  if (isPlainObject(inputs)) errors.push(...crossFieldErrors(inputs.program, inputs));
+  if (isPlainObject(inputs))
+    errors.push(...crossFieldErrors(inputs.program, inputs));
   return result(errors);
 }
 
 /** Check the levers passed to `calcParcel` or `parcelInputs`: any subset of the
  *  inputs. Pass the program to check the rules that depend on it. */
-export function validateLevers(levers: unknown, program?: string): ValidationResult {
-  const errors = validateAgainst(INPUT_FIELDS as AnySpecs, levers, { partial: true });
-  if (isPlainObject(levers)) errors.push(...crossFieldErrors(program ?? levers.program, levers));
+export function validateLevers(
+  levers: unknown,
+  program?: string,
+): ValidationResult {
+  const errors = validateAgainst(INPUT_FIELDS as AnySpecs, levers, {
+    partial: true,
+  });
+  if (isPlainObject(levers))
+    errors.push(...crossFieldErrors(program ?? levers.program, levers));
   return result(errors);
 }
 
@@ -399,7 +621,7 @@ export function validateParcelRun(
   program: unknown,
   parcel: unknown,
   levers: unknown = {},
-  opts: unknown = {}
+  opts: unknown = {},
 ): ValidationResult {
   const prefixed = (arg: string, issues: ValidationIssue[]) =>
     issues.map((e) => ({ ...e, field: e.field ? `${arg}.${e.field}` : arg }));
@@ -408,9 +630,17 @@ export function validateParcelRun(
   if (message) errors.push({ field: "program", message });
   errors.push(...prefixed("parcel", validateParcel(parcel).errors));
   errors.push(
-    ...prefixed("levers", validateLevers(levers, message ? undefined : (program as string)).errors)
+    ...prefixed(
+      "levers",
+      validateLevers(levers, message ? undefined : (program as string)).errors,
+    ),
   );
-  errors.push(...prefixed("opts", validateAgainst(TOD_OPTION_FIELDS as AnySpecs, opts, { partial: true })));
+  errors.push(
+    ...prefixed(
+      "opts",
+      validateAgainst(TOD_OPTION_FIELDS as AnySpecs, opts, { partial: true }),
+    ),
+  );
   return result(errors);
 }
 
@@ -421,7 +651,9 @@ export class InvalidInputError extends Error {
   constructor(errors: ValidationIssue[]) {
     super(
       "Invalid model inputs: " +
-        errors.map((e) => (e.field ? `${e.field} ${e.message}` : e.message)).join("; ")
+        errors
+          .map((e) => (e.field ? `${e.field} ${e.message}` : e.message))
+          .join("; "),
     );
     this.name = "InvalidInputError";
     this.errors = errors;
@@ -456,18 +688,20 @@ function objectSchema(
   title: string,
   description: string,
   specs: AnySpecs,
-  { partial = false } = {}
+  { partial = false } = {},
 ): Record<string, unknown> {
   const required = partial
     ? []
-    : Object.entries(specs).filter(([, s]) => s.required).map(([k]) => k);
+    : Object.entries(specs)
+        .filter(([, s]) => s.required)
+        .map(([k]) => k);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     title,
     description,
     type: "object",
     properties: Object.fromEntries(
-      Object.entries(specs).map(([k, s]) => [k, propertySchema(s)])
+      Object.entries(specs).map(([k, s]) => [k, propertySchema(s)]),
     ),
     ...(required.length ? { required } : {}),
     additionalProperties: false,
@@ -477,7 +711,13 @@ function objectSchema(
 // 201H's affordability floor, as a JSON Schema rule
 const H201_RULE = {
   if: { properties: { program: { const: "h201" } }, required: ["program"] },
-  then: { properties: { affordability: { minimum: H201_MIN_AFFORDABILITY } } },
+  // the type repeats the base schema's, which Ajv's strict mode wants
+  // alongside a numeric keyword
+  then: {
+    properties: {
+      affordability: { type: "number", minimum: H201_MIN_AFFORDABILITY },
+    },
+  },
 };
 
 /** JSON Schema for a full set of model inputs (`calcSingle`). */
@@ -485,7 +725,7 @@ export const INPUTS_SCHEMA = {
   ...objectSchema(
     "SliderInputs",
     "A full set of model inputs, as calcSingle takes them.",
-    INPUT_FIELDS as AnySpecs
+    INPUT_FIELDS as AnySpecs,
   ),
   allOf: [H201_RULE],
 };
@@ -495,12 +735,12 @@ export const LEVERS_SCHEMA = objectSchema(
   "Levers",
   "Any subset of the model inputs, overriding a pathway's defaults in calcParcel.",
   INPUT_FIELDS as AnySpecs,
-  { partial: true }
+  { partial: true },
 );
 
 /** JSON Schema for a parcel (`calcParcel`). */
 export const PARCEL_SCHEMA = objectSchema(
   "Parcel",
   "A real parcel, as calcParcel takes it.",
-  PARCEL_FIELDS as AnySpecs
+  PARCEL_FIELDS as AnySpecs,
 );

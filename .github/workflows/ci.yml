@@ -30,9 +30,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
-      # also writes reports/snapshot-report.html: every stored snapshot against
-      # the values the code produces now
+      # also writes reports/test-report.html: every test, npm audit and every
+      # stored snapshot against the values the code produces now, with a
+      # summary on the run's page. npm audit runs once, on the current LTS
       - run: npm test
+        env:
+          REPORT_SECURITY: ${{ matrix.node-version == 24 && '1' || '0' }}
       - run: npm run build
 
       # the reports, once per run (on the current LTS)
@@ -47,11 +50,11 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_REF"
           node scripts/snapshot-report/compare-ref.mjs "origin/$BASE_REF" --summary "$GITHUB_STEP_SUMMARY"
-      - name: Upload snapshot reports
+      - name: Upload the reports
         if: always() && matrix.node-version == 24
         uses: actions/upload-artifact@v7
         with:
-          name: snapshot-reports
+          name: test-reports
           path: reports/
           if-no-files-found: ignore
           retention-days: 30
