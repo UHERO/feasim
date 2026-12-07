@@ -611,14 +611,15 @@ export function openInBrowser(path) {
   const off = /^(0|false|no)$/i.test(process.env.REPORT_OPEN ?? "");
   if (off || process.env.CI) return;
   const file = resolve(path);
-  const [cmd, args] =
+  // each opener takes the path as one argument, with no shell to parse it
+  const cmd =
     process.platform === "darwin"
-      ? ["open", [file]]
+      ? "open"
       : process.platform === "win32"
-        ? ["cmd", ["/c", "start", "", file]]
-        : ["xdg-open", [file]];
+        ? "explorer"
+        : "xdg-open";
   try {
-    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+    const child = spawn(cmd, [file], { detached: true, stdio: "ignore" });
     child.on("error", () => {}); // no browser opener installed: skip quietly
     child.unref();
   } catch {

@@ -306,7 +306,7 @@ export function renderSummaryMarkdown({ tests, notable: items, security }) {
     );
     for (const r of rows)
       lines.push(
-        `| ${r.map((x) => String(x ?? "").replace(/\|/g, "\\|")).join(" | ")} |`,
+        `| ${r.map((x) => String(x ?? "").replace(/[\\|]/g, "\\$&")).join(" | ")} |`,
       );
   }
   return lines.join("\n") + "\n";

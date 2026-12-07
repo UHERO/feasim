@@ -5,3 +5,6 @@ coverage/
 .DS_Store
 npm-debug.log*
 reports/
+# npm (package-lock.json) is the lockfile of record; Bun users keep theirs local
+bun.lock
+bun.lockb

@@ -57,7 +57,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:package": "npm run build && publint && attw --pack . --profile node16",
+    "check:package": "npm run build && publint --pack npm && attw --pack . --profile node16",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "prepublishOnly": "npm run typecheck && vitest run",
     "report:changes": "node scripts/snapshot-report/compare-ref.js"
