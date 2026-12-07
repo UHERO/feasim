@@ -12,6 +12,11 @@ updates:
         dependency-type: development
     commit-message:
       prefix: chore(deps)
+    # typescript-eslint supports a TypeScript major only some time after its
+    # release; bump TypeScript by hand once it does
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
