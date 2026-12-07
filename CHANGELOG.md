@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/UHERO/feasim/compare/v0.6.0...v1.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires Node.js 22 or later
+
+### Features
+
+* input validation, repo tooling, and one shared pathway pipeline ([802e98c](https://github.com/UHERO/feasim/commit/802e98cebae7cfff29d96bf8c26309e023b07152))
+
 ## [0.6.0](https://github.com/UHERO/feasim/compare/v0.5.0...v0.6.0) (2026-12-02)
 
 
