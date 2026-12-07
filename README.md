@@ -21,7 +21,7 @@ npm install @uhero/feasim
 Or with another package manager: `yarn add @uhero/feasim`, `pnpm add @uhero/feasim` or `bun add @uhero/feasim`.
 
 ### Requirements
-The package has no runtime dependencies. It runs in Node.js 18 or later, in the browser through any bundler (Vite, webpack, Next.js and so on), and in Bun.
+The package has no runtime dependencies. It runs in Node.js 22 or later, in the browser through any bundler (Vite, webpack, Next.js and so on), and in Bun.
 
 ### Imports
 The package ships both an ES module and a CommonJS build, so either style works:
@@ -123,7 +123,7 @@ calcParcel("bill6", parcel, {
 
 ### Input values
 
-The model doesn't check its inputs. A value it doesn't recognize falls back to a default or gives an empty result without an error, so use these exactly:
+`calcSingle` and `calcParcel` [validate their inputs](#validating-inputs) and throw `InvalidInputError` on a value they don't accept. The table says what each input takes, and what the model did with a wrong value before it checked:
 
 | Input | Use | If it's wrong |
 | --- | --- | --- |
@@ -139,6 +139,39 @@ The model doesn't check its inputs. A value it doesn't recognize falls back to a
 | `prevailing_wage_premium`, `onsite_labor_share` (Bill 7) | Fractions: the extra cost of on-site labor at prevailing wages (default `0.45`), and on-site labor as a share of hard cost (default `0.25`). Pre-construction runs only | `onsite_labor_share` also caps the subsidy, so setting it too low cuts the subsidy |
 
 With `calcSingle` and `"tod"`, pass a `max_far`, or the model can't run the project without the open-space bonus to compare (see [Open-space bonus](docs/simulator-logic.md#open-space-bonus)). `calcParcel` always passes one.
+
+### Validating inputs
+
+`calcSingle` and `calcParcel` check their inputs before running and throw `InvalidInputError` if anything is wrong; its `errors` lists every problem, and `calcParcel` prefixes each field with its argument (`parcel.zone_class`, `levers.land_cost`, `opts.tier`):
+
+```ts
+import { calcParcel, InvalidInputError } from "@uhero/feasim";
+
+try {
+  calcParcel("bill6", { lot_sqft: 20000, zone_class: "bmx-3", height: 150 });
+} catch (e) {
+  if (e instanceof InvalidInputError) e.errors;
+  // [{ field: "parcel.zone_class", message: '"bmx-3" is not allowed; did you mean "BMX-3"?' }]
+}
+```
+
+To check inputs without running the model, as a form or an API does before accepting them, use the validators. `validateInputs` checks a full set of inputs (`calcSingle`), `validateLevers` the levers for `calcParcel` (any subset; pass the program to check the rules that depend on it), `validateParcel` a parcel, and `validateParcelRun` everything `calcParcel` takes. Each returns every problem at once:
+
+```ts
+import { validateInputs } from "@uhero/feasim";
+
+validateInputs({ program: "tod", zone_class: "bmx-3", permanent_rate: 0, hold_yeras: 5 });
+// { ok: false, errors: [
+//   { field: "zone_class", message: '"bmx-3" is not allowed; did you mean "BMX-3"?' },
+//   { field: "permanent_rate", message: "must be above 0" },
+//   { field: "hold_yeras", message: 'is not a model input; did you mean "hold_years"?' } ] }
+```
+
+Height limits and FARs of 0 or below are accepted, and build nothing: the Citywide View's levers can take a parcel there. Infinity isn't a number JSON can carry, so it's rejected too; to turn the height step-back off, set `stepback_trigger_ft` to the height limit.
+
+It rejects unknown fields, values outside each input's allowed set (`ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `PROGRAM_IDS` and the other exported lists), numbers that aren't finite or are out of range, and 201H affordability below 0.51.
+
+The same rules are published as JSON Schemas (draft 2020-12): `INPUTS_SCHEMA`, `LEVERS_SCHEMA` and `PARCEL_SCHEMA`, for an API's request validation and documentation, forms, or code in other languages. Both the validators and the schemas are built from one spec per input (`INPUT_FIELDS`, `PARCEL_FIELDS`), so they always agree.
 
 ### Results
 
@@ -244,6 +277,11 @@ calcSingle({
 | `defaultsFor(program)`, `statutoryGrant(grant_type, unit_type?)`, `EXAMPLE_LOTS[program]`, `FALLBACK_LOTS[program]` | A pathway's defaults by id, the grant per unit a grant type pays (post-construction is blended over the unit mix, for the $40/sqft rule on units under 300 sqft), the Project View's example lot, and the lot a direct `calcSingle` call falls back to |
 | `overallLevel(result)` | The verdict: `"strong"`, `"marginal"` or `"poor"` |
 | `todIneligibleReason(parcel)`, `todNotApplicableReason(parcel, tier)` | Why a lot can't use a TOD permit, or can't have housing at a tier |
+| `validateInputs(inputs)`, `validateLevers(levers, program?)`, `validateParcel(parcel)`, `validateParcelRun(program, parcel, levers?, opts?)` | Check inputs without running the model: `{ ok, errors: [{ field, message }] }`. `calcSingle` and `calcParcel` run these and throw `InvalidInputError` |
+| `InvalidInputError` | Thrown by `calcSingle` and `calcParcel` on invalid inputs; `errors` lists every problem |
+| `INPUTS_SCHEMA`, `LEVERS_SCHEMA`, `PARCEL_SCHEMA` | The same rules as JSON Schemas |
+| `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description |
+| `PROGRAM_IDS`, `ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `STATION_AREAS`, `GRANT_TYPES`, `GRANT_UNITS`, `PARK_OPTIONS`, `FEE_BASES`, `OPEN_SPACE_BONUS_MODES`, `BUSINESS_HOUSING_OPTIONS`, `TOD_REGIMES`, `TOD_PRECINCTS`, `TOD_TIERS` | The allowed values of each input that takes a fixed set |
 
 The package also exports the rules behind the model, such as the zoning FAR tables, the TOD rules, the parking and loading requirements, and the water charges, for use in your own calculations. Their TypeScript types document each one.
 

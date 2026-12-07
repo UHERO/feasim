@@ -16,6 +16,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # code style and the published package, once per run
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      # builds, then checks the package resolves for ESM, CommonJS and
+      # TypeScript consumers (publint, are-the-types-wrong)
+      - run: npm run check:package
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -29,6 +45,33 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
+      - run: npm run typecheck
+      # also writes reports/test-report.html: every test, npm audit and every
+      # stored snapshot against the values the code produces now, with a
+      # summary on the run's page. npm audit and coverage (which fails under
+      # the thresholds in vitest.config.ts) run once, on the current LTS
+      - run: npm run ${{ matrix.node-version == 24 && 'test:coverage' || 'test' }}
+        env:
+          REPORT_SECURITY: ${{ matrix.node-version == 24 && '1' || '0' }}
       - run: npm run build
+
+      # the reports, once per run (on the current LTS)
+      - name: Audit runtime dependencies
+        if: matrix.node-version == 24
+        run: npm audit --omit=dev --audit-level=high
+      - name: Compare snapshots with the base branch
+        # what this PR changes in the model's results, field by field
+        if: always() && github.event_name == 'pull_request' && matrix.node-version == 24
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          node scripts/snapshot-report/compare-ref.js "origin/$BASE_REF" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload the reports
+        if: always() && matrix.node-version == 24
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 30

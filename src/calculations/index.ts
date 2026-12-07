@@ -2,29 +2,46 @@
 // Dispatches to per-program calculators and re-exports for consumers.
 //
 // Architecture:
-//   calc-shared.ts    — shared constants, types, helpers (from assumptions.R)
-//   calc-bill7.ts     — Bill 7 calculator (ROH Chapter 32)
-//   calc-standard.ts  — Standard calculator (from calculator/standard/*.R)
-//   calc-tod.ts       — TOD calculator (IPDT/PDT/TOD Special Districts)
-//   calc-h201.ts      — 201-H housing
-//   calc-bill6.ts     — Bill 6 calculator (ROH Chapter 25, ordinance)
-//   calculations.ts   — this file: re-exports + dispatch
+//   shared/              — the shared model, imported module by module:
+//     constants.ts       — rates, fees, costs, financing, operations, grants
+//     zoning.ts          — base FAR, open-space bonus, heights, lot coverage,
+//                          yards, ground-floor retail, permit fees
+//     parking.ts         — parking, loading and bicycle requirements
+//     units.ts           — unit mix: sizes, rents by AMI, sale prices
+//     water-charges.ts   — BWS water charges
+//     hhfdc-prices.ts    — HHFDC affordable sale price tables
+//     types.ts           — inputs, outputs and the choice lists they take
+//     helpers.ts         — small shared helpers
+//     tod.ts             — TOD permits: eligibility, FAR and height
+//     massing.ts         — height step-backs, floor plates, parking podium
+//     pipeline.ts        — income, IRR, soft costs, loans
+//     strategies.ts      — hold and dev flip exits
+//   calc-pathway.ts      — the pipeline every pathway runs on
+//   calc-bill6.ts        — Standard (current zoning, Ord. 26-7)
+//   calc-standard.ts     — Standard before Ord. 26-7
+//   calc-bill7.ts        — Bill 7 (ROH Chapter 32)
+//   calc-tod.ts          — TOD (IPD-T, PD-T, TOD special districts)
+//   calc-h201.ts         — 201H
+//   index.ts             — this file: re-exports and dispatch
 
+import { assertValid, validateInputs } from "../validation";
 import { calcbill6Single } from "./calc-bill6";
 import { calcBill7Single } from "./calc-bill7";
 import { calcH201Single } from "./calc-h201";
 import {
   commercialFracByZone,
-  getAffordablePrice as getAffordablePriceShared,
   nonresidentialRequired,
   permitsGroundFloorRetail,
   type BusinessHousing,
+} from "./shared/zoning";
+import { getAffordablePrice as getAffordablePriceShared } from "./shared/hhfdc-prices";
+import {
   type FeeBasis,
   type OpenSpaceBonusMode,
   type ParcelOutput,
   type ProgramId,
   type SliderInputs,
-} from "./calc-shared";
+} from "./shared/types";
 import { calcStandardSingle } from "./calc-standard";
 import { calcTodSingle } from "./calc-tod";
 
@@ -42,7 +59,8 @@ export type {
 };
 export { getAffordablePriceShared as getAffordablePrice };
 export { commercialFracByZone, permitsGroundFloorRetail };
-export { calcFarBill6, calcFAR } from "./calc-shared";
+export { calcFAR } from "./shared/zoning";
+export { calcFarBill6 } from "./shared/zoning";
 
 // Legacy per-pathway constants, all deprecated: each is one field of the
 // pathway's defaults in src/defaults.ts, kept so existing imports work
@@ -99,7 +117,14 @@ export {
 // keep the one with the higher residual land value. Where neither pencils,
 // keep the bigger building, the one a developer would push to make work.
 // open_space_bonus_mode "on" or "off" takes that choice away from the model.
+/** The model: one set of inputs in, one result out. Throws InvalidInputError
+ *  when the inputs fail validateInputs. */
 export function calcSingle(sliders: SliderInputs): ParcelOutput {
+  assertValid(validateInputs(sliders));
+  return runSingle(sliders);
+}
+
+function runSingle(sliders: SliderInputs): ParcelOutput {
   const bonus = sliders.open_space_bonus ?? 0;
   // TOD without a max_far takes calcFarTod's default, which already counts
   // the bonus, so there is no FAR to compare against
@@ -131,13 +156,12 @@ export function calcSingle(sliders: SliderInputs): ParcelOutput {
     : { ...with_bonus, open_space_bonus: bonus };
 }
 
-const rlvOf = (r: ParcelOutput) =>
-  Number.isFinite(r.rlv) ? r.rlv : -Infinity;
+const rlvOf = (r: ParcelOutput) => (Number.isFinite(r.rlv) ? r.rlv : -Infinity);
 
 /** whether the project without the bonus beats the one with it */
 function prefersWithout(
   with_bonus: ParcelOutput,
-  without_bonus: ParcelOutput
+  without_bonus: ParcelOutput,
 ): boolean {
   const a = rlvOf(with_bonus);
   const b = rlvOf(without_bonus);
@@ -173,7 +197,7 @@ function calcProgram(sliders: SliderInputs): ParcelOutput {
  *  pencils, more units (the two build about the same floor area) */
 function prefersMinFloorArea(
   above: ParcelOutput,
-  by_area: ParcelOutput
+  by_area: ParcelOutput,
 ): boolean {
   if (above.max_units <= 0 || by_area.max_units <= 0)
     return by_area.max_units > above.max_units;

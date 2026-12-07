@@ -1,0 +1,15 @@
+name: Feature or model change
+description: A new input, rule, pathway or assumption, or a change to one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: The ordinance, statute, data set or study behind it, if any.

@@ -1,4 +1,4 @@
-import type { ParcelOutput } from "./calculations/calc-shared";
+import type { ParcelOutput } from "./calculations/shared/types";
 
 // Shared Feasibility Model
 // scored on the four metrics the feasibility call is actually based on:
@@ -51,7 +51,7 @@ export function irrLevel(r: ParcelOutput): Level | null {
 
 export function scoredLevels(r: ParcelOutput): Level[] {
   return [rocLevel(r), rlvLevel(r), equityMultipleLevel(r), irrLevel(r)].filter(
-    (l): l is Level => l !== null
+    (l): l is Level => l !== null,
   );
 }
 

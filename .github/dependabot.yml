@@ -1,0 +1,23 @@
+# Weekly PRs for outdated or vulnerable dependencies. The package has no
+# runtime dependencies, so these update the dev tools and the workflows'
+# actions; "chore" and "ci" commits don't trigger a release.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+    commit-message:
+      prefix: chore(deps)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

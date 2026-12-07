@@ -1,0 +1,27 @@
+name: Bug report
+description: The package crashes, errors, or returns a result that looks wrong
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`npm ls @uhero/feasim`"
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The call you made, with its inputs (pathway, parcel or inputs, levers).
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what you got
+      description: For a result that looks wrong, the output fields and the value you expected, with the source (ordinance section, pro forma) if you have one.
+    validations:
+      required: true

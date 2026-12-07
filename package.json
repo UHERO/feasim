@@ -2,7 +2,22 @@
   "name": "@uhero/feasim",
   "version": "0.6.0",
   "description": "UHERO's development feasibility model for Oahu housing policy pathways",
-  "private": false,
+  "keywords": [
+    "housing",
+    "feasibility",
+    "pro forma",
+    "zoning",
+    "oahu",
+    "honolulu",
+    "uhero",
+    "real estate"
+  ],
+  "homepage": "https://github.com/UHERO/feasim#readme",
+  "bugs": {
+    "url": "https://github.com/UHERO/feasim/issues"
+  },
+  "license": "MIT",
+  "repository": "github:UHERO/feasim",
   "type": "module",
   "main": "./dist/index.cjs",
   "types": "./dist/index.d.ts",
@@ -25,20 +40,40 @@
     "test/data/calculator-defaults.json",
     "test/data/gauge-parcels.json"
   ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
   "publishConfig": {
     "access": "public"
   },
-  "repository": "github:UHERO/feasim",
+  "private": false,
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean",
     "prepare": "npm run build",
     "test": "vitest run",
-    "prepublishOnly": "tsc --noEmit && vitest run"
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:package": "npm run build && publint --pack npm && attw --pack . --profile node16",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
+    "prepublishOnly": "npm run typecheck && vitest run",
+    "report:changes": "node scripts/snapshot-report/compare-ref.js"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "ajv": "^8.20.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "publint": "^0.3.25",
     "tsup": "^8.5.1",
     "typescript": "~5.9.3",
-    "vitest": "^5.0.2"
-  },
-  "license": "MIT"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
 }

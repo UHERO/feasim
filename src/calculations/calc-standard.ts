@@ -11,18 +11,19 @@
 // - Zone-based permitting months
 // - Parking income included in PGI
 //
-// Runs on the shared FAR-pathway pipeline (calc-far-pathway.ts) — Standard
+// Runs on the shared pathway pipeline (calc-pathway.ts) — Standard
 // and Bill 6 differ only in which FAR and lot-coverage rule applies.
 
-import { calcFAR, lotCoverage, ParcelOutput, SliderInputs } from "./calc-shared";
-import { runFarPathwaySingle } from "./calc-far-pathway";
+import { calcFAR } from "./shared/zoning";
+import { type ParcelOutput, type SliderInputs } from "./shared/types";
+import { lotCoverage } from "./shared/zoning";
+import { runPathway, zoningEnvelope } from "./calc-pathway";
 import { STANDARD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
 
 export function calcStandardSingle(sliders: SliderInputs): ParcelOutput {
-  return runFarPathwaySingle(sliders, {
-    calcFar: calcFAR,
-    calcCoverage: lotCoverage,
+  return runPathway(sliders, {
     inputs: STANDARD_DEFAULTS,
     lot: FALLBACK_LOTS.standard,
+    envelope: zoningEnvelope(calcFAR, lotCoverage),
   });
 }

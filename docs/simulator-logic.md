@@ -1,10 +1,10 @@
 # Housing Policy Simulator logic
 
-This page documents the logic every pathway runs on. All pathways follow the same pipeline and call the same helper functions in `src/calculations/calc-shared.ts`; only the inputs and a handful of pathway-specific rules change. Each [pathway page](README.md#pathways) describes only what differs from this baseline, and [Variables](variables.md) lists every constant in the code with its value and source.
+This page documents the logic every pathway runs on. All pathways follow the same pipeline and call the same helper functions in `src/calculations/shared/`; only the inputs and a handful of pathway-specific rules change. Each [pathway page](README.md#pathways) describes only what differs from this baseline, and [Variables](variables.md) lists every constant in the code with its value and source.
 
 # Pipeline
 
-Every pathway's calc file (`calc-bill7.ts`, `calc-standard.ts`, etc.) runs these steps in order:
+Every pathway runs these steps in order, in one shared pipeline (`runPathway` in `calc-pathway.ts`). Each pathway's calc file (`calc-bill7.ts`, `calc-standard.ts`, etc.) passes in only its own rules: envelope, affordable units, fee waivers, extra fees, grants and tax exemption.
 
 1. **Envelope and hard costs:** determine buildable area from zoning constraints, split it into residential and commercial, place the parking, size the unit count, and compute construction cost.
 2. **Soft costs:** permits, fees, water and wastewater charges, civil, park dedication, construction management.
@@ -737,7 +737,7 @@ Each pathway sets its affordable share of units, listed in the Affordability sec
 
 ### Rent growth
 
-Affordable and market rents both grow 4% a year: Honolulu's HUD income limits, which set the affordable rent caps, grew 4.4% a year from 2015 to 2026, and market rents grew 3.6% to 4.3% a year. The constants are `FINANCING.ami_escalation` (to lease-up) and `HOLD.annual_rent_growth` (over the hold) in `src/calculations/calc-shared.ts`.
+Affordable and market rents both grow 4% a year: Honolulu's HUD income limits, which set the affordable rent caps, grew 4.4% a year from 2015 to 2026, and market rents grew 3.6% to 4.3% a year. The constants are `FINANCING.ami_escalation` (to lease-up) and `HOLD.annual_rent_growth` (over the hold) in `src/calculations/shared/constants.ts`.
 
 Bill 7's affordable rent cap is tied to HUD's current limits, so it rises every year (see [Bill 7](pathways/bill7.md#affordability)).
 
