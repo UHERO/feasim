@@ -24,6 +24,7 @@ import {
   PARK_OPTIONS,
   PROGRAM_IDS,
   TOD_PRECINCTS,
+  TOD_PERMITS,
   TOD_REGIMES,
   TOD_TIERS,
   type SliderInputs,
@@ -193,6 +194,12 @@ export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
     ...NON_NEGATIVE,
     description:
       "TOD special districts: no ground-floor parking within this distance of the front lot line, ft.",
+  },
+  tod_permit: {
+    type: "string",
+    enum: TOD_PERMITS,
+    description:
+      'TOD: the permits the project needs, for their fees: "none", "sd_minor" or "sd_major" (special district permit), "pdt" (PD-T approval plus a major permit) or "ipdt" (IPD-T approval). Unset charges "pdt".',
   },
   max_units: {
     ...NON_NEGATIVE,

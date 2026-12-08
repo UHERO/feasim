@@ -696,9 +696,9 @@ describe("parcelInputs", () => {
         height_limit,
         max_far,
         // the open-space bonus rides along wherever the pathway has one (none
-        // in A-2); TOD always passes it
+        // in A-2); TOD always passes it, and its permits (none outside TOD)
         ...(program === "tod"
-          ? { open_space_bonus: 0 }
+          ? { open_space_bonus: 0, tod_permit: "none" }
           : open_space_bonus !== undefined
             ? { open_space_bonus }
             : {}),
@@ -1124,12 +1124,13 @@ describe("TOD pathway", () => {
       expect(env, tier).toEqual(pathwayEnvelope("tod", urban, { tier }));
       expect(env.status, tier).toBe("eligible");
     }
+    // PD-T approval can't be had, so the lot falls back to a major permit
     expect(
       pathwayEnvelope("tod", notUrban, { tier: "with_benefits" }),
     ).toMatchObject({
-      status: "ineligible",
-      far_source: "base",
-      status_reason: expect.stringMatching(/urban district/) as unknown,
+      ...pathwayEnvelope("tod", notUrban, { tier: "major_sd" }),
+      status: "eligible",
+      tod_permit: "sd_major",
     });
     // IPD-T has no special district permits, so the urban rule still applies
     expect(
@@ -1138,18 +1139,17 @@ describe("TOD pathway", () => {
   });
 
   it("caps IMX-1 under PD-T at 10 units on lots that can't get the permit", () => {
-    // a small lot, and a lot outside the urban district, keep their zoning at
-    // PD-T Approval but not more than 10 units
+    // a small lot, and a lot outside the urban district, fall back to a major
+    // permit at PD-T Approval, still at most 10 units
     const small = { ...TOD.pdtImx1, lot_sqft: 10000 };
     const notUrban = { ...TOD.pdtImx1, lot_sqft: 95000, slu_urban: false };
     for (const lot of [small, notUrban]) {
       const env = pathwayEnvelope("tod", lot, { tier: "with_benefits" });
       expect(env).toMatchObject({
-        status: "ineligible",
-        far_source: "base",
+        status: "eligible",
+        tod_permit: "sd_major",
         max_units: IMX1_PDT_MAX_UNITS,
       });
-      expect(env.status_reason).toMatch(/limited to 10 units/);
       // minor and major permits have no lot minimum or urban rule
       for (const tier of ["minor_sd", "major_sd"] as const)
         expect(pathwayEnvelope("tod", lot, { tier }), tier).toMatchObject({
@@ -1258,14 +1258,21 @@ describe("TOD pathway", () => {
     expect(
       pathwayEnvelope("tod", m, { tier: "with_benefits" }).height_source,
     ).toBe("pdt_map_bonus");
-    // minor and major permits need no 20,000 sqft lot; approval does
+    // minor and major permits need no 20,000 sqft lot; approval does, so a
+    // small lot at PD-T Approval gets the major permit instead
     const small = { ...p, lot_sqft: 9000 };
     expect(pathwayEnvelope("tod", small, { tier: "minor_sd" }).status).toBe(
       "eligible",
     );
     expect(
-      pathwayEnvelope("tod", small, { tier: "with_benefits" }).status,
-    ).toBe("ineligible");
+      pathwayEnvelope("tod", small, { tier: "with_benefits" }),
+    ).toMatchObject({
+      status: "eligible",
+      tod_permit: "sd_major",
+      max_far: pathwayEnvelope("tod", small, { tier: "major_sd" }).max_far,
+      height_limit: pathwayEnvelope("tod", small, { tier: "major_sd" })
+        .height_limit,
+    });
   });
 
   it("builds IPD-T to zoning plus the open-space bonus at base, and the formula or plan on approval", () => {
@@ -3118,5 +3125,150 @@ describe("business district rules (Table 21-3.4, § 21-3.110-1, § 21-3.120-1, �
     expect(zoneStepBack("BMX-3")).toBeDefined();
     expect(zoneStepBack("B-1")).toBeUndefined();
     expect(zoneStepBack("BMX-4")).toBeUndefined();
+  });
+});
+
+describe("TOD permit fees (Table 21-9.8; DPP instructions, Nov 2025)", () => {
+  const acre = 43560;
+  const pdt = (lot_sqft: number, zone_class = "BMX-3"): Parcel => ({
+    lot_sqft,
+    zone_class,
+    height: 60,
+    tod_regime: "pdt",
+    slu_urban: true,
+  });
+  const ipdt: Parcel = {
+    lot_sqft: 30000,
+    zone_class: "BMX-3",
+    height: 60,
+    tod_regime: "ipdt",
+    slu_urban: true,
+  };
+  const permit = (p: Parcel, tier: feasim.TodTier) =>
+    feasim.pathwayEnvelope("tod", p, { tier }).tod_permit;
+
+  it("charges each permit its own fee", () => {
+    expect(feasim.todPermitFees("none", acre)).toEqual({
+      zoning_application: 0,
+      special_district: 0,
+    });
+    expect(feasim.todPermitFees("sd_minor", acre)).toEqual({
+      zoning_application: 0,
+      special_district: 600,
+    });
+    // major: $400 review + $800 + $300 per acre, acres rounding up at .45 (DPP's 0.44 and 4.46 examples)
+    expect(feasim.todPermitFees("sd_major", 0.44 * acre).special_district).toBe(
+      1200,
+    );
+    expect(feasim.todPermitFees("sd_major", 4.46 * acre).special_district).toBe(
+      2700,
+    );
+    // processing capped at $15,000
+    expect(feasim.todPermitFees("sd_major", 100 * acre).special_district).toBe(
+      15400,
+    );
+    expect(feasim.todPermitFees("pdt", 0.44 * acre)).toEqual({
+      zoning_application: 15000,
+      special_district: 1200,
+    });
+    expect(feasim.todPermitFees("ipdt", acre)).toEqual({
+      zoning_application: 15000,
+      special_district: 0,
+    });
+  });
+
+  it("gives PD-T parcels the permits their tier needs", () => {
+    // new construction under 1 acre is exempt at base; 1 acre or more needs a minor permit
+    expect(permit(pdt(30000), "base")).toBe("none");
+    expect(permit(pdt(acre), "base")).toBe("sd_minor");
+    expect(permit(pdt(30000), "minor_sd")).toBe("sd_minor");
+    expect(permit(pdt(30000), "major_sd")).toBe("sd_major");
+    expect(permit(pdt(30000), "with_benefits")).toBe("pdt");
+    // a lot too small for PD-T approval seeks a major permit instead
+    expect(permit(pdt(10000), "with_benefits")).toBe("sd_major");
+    // an ineligible zone builds its zoning, exempt under 1 acre
+    expect(permit(pdt(10000, "R-5"), "with_benefits")).toBe("none");
+  });
+
+  it("gives IPD-T parcels no special district permit", () => {
+    expect(permit(ipdt, "base")).toBe("none");
+    expect(permit(ipdt, "with_benefits")).toBe("ipdt");
+  });
+
+  it("puts the fees in the soft-cost breakdown", () => {
+    // 30,000 sq ft = 0.69 acre, rounded up to 1: $400 + $800 + $300
+    const major = feasim.calcParcel(
+      "tod",
+      pdt(30000),
+      {},
+      { tier: "major_sd" },
+    ).soft_cost_breakdown;
+    expect(major?.zoning_application).toBe(0);
+    expect(major?.special_district).toBe(1500);
+    const base = feasim.calcParcel(
+      "tod",
+      pdt(30000),
+      {},
+      { tier: "base" },
+    ).soft_cost_breakdown;
+    expect(base?.zoning_application).toBe(0);
+    expect(base?.special_district).toBe(0);
+  });
+
+  it("charges the standalone calculator PD-T approval, as before", () => {
+    const b = feasim.calcSingle({
+      program: "tod",
+      lot_sqft: 30000,
+    }).soft_cost_breakdown;
+    expect(b?.zoning_application).toBe(15000);
+    expect(b?.special_district).toBe(1500);
+  });
+});
+
+describe("PD-T Approval falls back to a major permit where approval can't be had", () => {
+  const small: Parcel = {
+    lot_sqft: 12000,
+    zone_class: "BMX-3",
+    height: 60,
+    tod_regime: "pdt",
+    slu_urban: true,
+  };
+  it("gives a lot under 20,000 sq ft the major permit envelope and fee", () => {
+    const approval = feasim.pathwayEnvelope("tod", small, {
+      tier: "with_benefits",
+    });
+    const major = feasim.pathwayEnvelope("tod", small, { tier: "major_sd" });
+    expect(approval.status).toBe("eligible");
+    expect(approval.tod_permit).toBe("sd_major");
+    expect(approval.max_far).toBe(major.max_far);
+    expect(approval.height_limit).toBe(major.height_limit);
+    expect(
+      feasim.calcParcel("tod", small, {}, { tier: "with_benefits" }).max_units,
+    ).toBe(feasim.calcParcel("tod", small, {}, { tier: "major_sd" }).max_units);
+  });
+  it("does the same for a lot not entirely in the State urban district", () => {
+    expect(
+      feasim.pathwayEnvelope(
+        "tod",
+        { ...small, lot_sqft: 30000, slu_urban: false },
+        { tier: "with_benefits" },
+      ).tod_permit,
+    ).toBe("sd_major");
+  });
+  it("leaves ineligible zones and IPD-T lots at base", () => {
+    expect(
+      feasim.pathwayEnvelope(
+        "tod",
+        { ...small, zone_class: "R-5" },
+        { tier: "with_benefits" },
+      ).status,
+    ).not.toBe("eligible");
+    const ipdt = feasim.pathwayEnvelope(
+      "tod",
+      { ...small, tod_regime: "ipdt" },
+      { tier: "with_benefits" },
+    );
+    expect(ipdt.status).toBe("ineligible");
+    expect(ipdt.tod_permit).toBe("none");
   });
 });

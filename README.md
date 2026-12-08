@@ -281,7 +281,7 @@ calcSingle({
 | `InvalidInputError` | Thrown by `calcSingle` and `calcParcel` on invalid inputs; `errors` lists every problem |
 | `INPUTS_SCHEMA`, `LEVERS_SCHEMA`, `PARCEL_SCHEMA` | The same rules as JSON Schemas |
 | `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description |
-| `PROGRAM_IDS`, `ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `MARKET_AMI_LEVELS`, `STATION_AREAS`, `GRANT_TYPES`, `GRANT_UNITS`, `PARK_OPTIONS`, `FEE_BASES`, `OPEN_SPACE_BONUS_MODES`, `BUSINESS_HOUSING_OPTIONS`, `TOD_REGIMES`, `TOD_PRECINCTS`, `TOD_TIERS` | The allowed values of each input that takes a fixed set |
+| `PROGRAM_IDS`, `ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `MARKET_AMI_LEVELS`, `STATION_AREAS`, `GRANT_TYPES`, `GRANT_UNITS`, `PARK_OPTIONS`, `FEE_BASES`, `OPEN_SPACE_BONUS_MODES`, `BUSINESS_HOUSING_OPTIONS`, `TOD_REGIMES`, `TOD_PRECINCTS`, `TOD_TIERS`, `TOD_PERMITS` | The allowed values of each input that takes a fixed set |
 
 The package also exports the rules behind the model, such as the zoning FAR tables, the TOD rules, the parking and loading requirements, and the water charges, for use in your own calculations. Their TypeScript types document each one.
 

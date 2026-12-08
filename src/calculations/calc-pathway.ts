@@ -121,6 +121,7 @@ export interface PathwayRules {
   /** fees only this pathway pays */
   extraSoftCosts?: (
     lot_sqft: number,
+    sliders: SliderInputs,
   ) => Pick<SoftCostInputs, "zoning_application_fee" | "special_district_fee">;
   /** fees the pathway waives, whatever the call sets */
   feeWaivers?: (
@@ -349,7 +350,7 @@ export function runPathway(
     waivable_fee_basis,
     impact_fee_per_unit,
     ...rules.feeWaivers?.(sliders),
-    ...rules.extraSoftCosts?.(lot_sqft),
+    ...rules.extraSoftCosts?.(lot_sqft, sliders),
     living_stories: env.living_stories,
     fu_per_unit: mixFixtureUnits(unit_type),
   });

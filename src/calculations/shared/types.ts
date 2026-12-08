@@ -31,6 +31,17 @@ export const TOD_TIERS = [
   "major_sd",
   "with_benefits",
 ] as const;
+// the zoning permits a TOD project needs, for their fees: none (exempt), a
+// minor or major special district permit, PD-T approval (with a major
+// special district permit) or IPD-T approval
+export const TOD_PERMITS = [
+  "none",
+  "sd_minor",
+  "sd_major",
+  "pdt",
+  "ipdt",
+] as const;
+export type TodPermit = (typeof TOD_PERMITS)[number];
 export interface SliderInputs {
   program: ProgramId;
   lot_sqft?: number;
@@ -73,6 +84,9 @@ export interface SliderInputs {
   // § 21-9.100-8(c)(1): no ground-floor parking within this many feet of
   // the front lot line (TOD special districts)
   front_no_parking_ft?: number;
+  // TOD: the permits the project needs, for their fees; unset charges PD-T
+  // approval (the standalone calculator models an approved project)
+  tod_permit?: TodPermit;
   max_units?: number;
   stepback_trigger_ft?: number;
   stepback_above_ft?: number;

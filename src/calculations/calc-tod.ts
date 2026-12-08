@@ -8,14 +8,13 @@
 //   - no affordable units: Ch. 29 applies only to for-sale projects
 //   - no car parking minimum near rail (§ 21-6.20(a)): stalls come from the
 //     parking lever; loading and bicycle parking still apply
-//   - soft costs add the TOD application fee and special district fee
+//   - soft costs add the permit fees the tier needs (todPermitFees)
 //   - permit and plan-review fees on market units only by default
 //   - 15-year improvement-tax exemption
 //   - 18 months of permitting unless set
 //
 // Runs on the shared pathway pipeline (calc-pathway.ts).
 
-import { FEES } from "./shared/constants";
 import { bicycleRequired, LOADING, PARKING_MINIMUM } from "./shared/parking";
 import { mixUnitSize } from "./shared/units";
 import { retailProgram } from "./shared/zoning";
@@ -32,7 +31,7 @@ import {
   envelopeCoverage,
   frontStripSqft,
   lotCoverage,
-  specialDistrictTotal,
+  todPermitFees,
 } from "./shared/zoning";
 import { runPathway, type PathwayRules } from "./calc-pathway";
 import { TOD_DEFAULTS, FALLBACK_LOTS } from "../defaults";
@@ -99,10 +98,14 @@ export function calcTodSingle(sliders: SliderInputs): ParcelOutput {
     inputs: TOD_DEFAULTS,
     lot: FALLBACK_LOTS.tod,
     envelope: todEnvelope,
-    extraSoftCosts: (lot_sqft) => ({
-      zoning_application_fee: FEES.zoning.tod_application,
-      special_district_fee: specialDistrictTotal(lot_sqft),
-    }),
+    // the tier's permits (Table 21-9.8); unset is PD-T approval
+    extraSoftCosts: (lot_sqft, sliders) => {
+      const fees = todPermitFees(sliders.tod_permit ?? "pdt", lot_sqft);
+      return {
+        zoning_application_fee: fees.zoning_application,
+        special_district_fee: fees.special_district,
+      };
+    },
     improvementsExempt: () => true,
     roundTotals: true,
   });
