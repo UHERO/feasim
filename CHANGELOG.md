@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/UHERO/feasim/compare/v1.0.0...v1.1.0) (2026-12-08)
+
+
+### Features
+
+* allow market_ami up to ami_180 ([c23d31f](https://github.com/UHERO/feasim/commit/c23d31f93b1d2a786fda9ff3723fb7beb5d20a97))
+
+
+### Bug Fixes
+
+* charge TOD permits by tier; PD-T lots that can't get PD-T approval take the Major Permit ([c23d31f](https://github.com/UHERO/feasim/commit/c23d31f93b1d2a786fda9ff3723fb7beb5d20a97))
+
 ## [1.0.0](https://github.com/UHERO/feasim/compare/v0.6.0...v1.0.0) (2026-12-07)
 
 
