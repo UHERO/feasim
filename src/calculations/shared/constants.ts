@@ -246,6 +246,18 @@ export const FEES = {
   // does not trigger the city's waivable impact fees set to 0 for now instead of $1836
   impact: { per_dwelling: 0 },
   civil: { escp: 250, installation_trench: 195, service_connection: 50 },
+  // PD-T or IPD-T permit: $400 initial review + $14,600 processing (DPP
+  // PD-T and IPD-T instructions, Nov 2025)
   zoning: { tod_application: 15000 },
+  // TOD special district permits (DPP instructions, Nov 2025). Minor: $200
+  // review + $400 processing. Major: $400 review + $800 processing + $300 per
+  // acre or major fraction, processing capped at $15,000 (ROH 6-41.1(a)(4))
+  special_district: {
+    minor: 600,
+    major_review: 400,
+    major_processing: 800,
+    major_per_acre: 300,
+    major_processing_cap: 15000,
+  },
   wastewater_charge_per_esdu: 7539,
 };

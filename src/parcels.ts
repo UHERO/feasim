@@ -36,6 +36,7 @@ import {
   TOD_PRECINCTS,
   TOD_REGIMES,
   TOD_TIERS,
+  type TodPermit,
 } from "./calculations/shared/types";
 import { PDT_FRONT_NO_PARKING_FT } from "./calculations/shared/zoning";
 import { FALLBACK_LOTS, PATHWAY_DEFAULTS } from "./defaults";
@@ -90,6 +91,8 @@ export interface Envelope {
   status_reason?: string;
   /** TOD: IMX-1 unit cap under PD-T */
   max_units?: number;
+  /** TOD: the permits the project needs, for their fees (todPermit) */
+  tod_permit?: TodPermit;
   /** FAR earned by public open space, its ground given up at 5:1 */
   open_space_bonus?: number;
   /** FAR without that bonus, where it isn't max_far - open_space_bonus */
@@ -152,13 +155,72 @@ export function todNotApplicableReason(
   return ineligible ? `${needs}: ${ineligible}` : null;
 }
 
+/** sites this size or larger need a minor special district permit for new
+ *  construction (Table 21-9.8) */
+export const TOD_SD_MINOR_SITE_SQFT = 43560;
+
+/**
+ * the permits a TOD project needs at its tier, for their fees. Table 21-9.8:
+ * new construction on a site of 1 acre or more needs a minor special district
+ * permit, one under 1 acre is exempt, and a FAR or height bonus needs the
+ * tier's permit, which covers the minor one. PD-T approval adds a major
+ * special district permit (DPP's PD-T instructions). IPD-T lots are outside
+ * the special districts: only IPD-T approval is a permit. A lot that can't
+ * get the tier's bonus builds the underlying zoning, permitted as at Base.
+ */
+export function todPermit(
+  parcel: Parcel,
+  envelope: Envelope,
+  tier: TodTier,
+): TodPermit {
+  if (envelope.status === "not_applicable" || envelope.status === "not_modeled")
+    return "none";
+  const bonus = envelope.status === "eligible";
+  if (parcel.tod_regime !== "pdt")
+    return bonus && tier === "with_benefits" ? "ipdt" : "none";
+  if (bonus && tier === "with_benefits") return "pdt";
+  if (bonus && tier === "major_sd") return "sd_major";
+  if (bonus && tier === "minor_sd") return "sd_minor";
+  // Base, or a bonus the lot can't get: residential units in IMX-1 need a
+  // minor permit, as does new construction on a site of 1 acre or more
+  return parcel.zone_class === "IMX-1" ||
+    parcel.lot_sqft >= TOD_SD_MINOR_SITE_SQFT
+    ? "sd_minor"
+    : "none";
+}
+
+/**
+ * PD-T approval needs a 20,000 sq ft site entirely in the State urban district
+ * (§ 21-9.100-10(a)(1); DPP's PD-T instructions); a major special district
+ * permit needs neither (Table 21-9.8). A PD-T lot that fails only those checks
+ * would seek a major permit instead. Callers can tell from the envelope's
+ * `tod_permit` ("sd_major" at the PD-T Approval tier).
+ */
+function pdtApprovalFallback(parcel: Parcel, tier: TodTier): boolean {
+  if (parcel.tod_regime !== "pdt" || tier !== "with_benefits") return false;
+  if (!todIneligibleReason(parcel)) return false;
+  const relaxed = {
+    ...parcel,
+    lot_sqft: Math.max(parcel.lot_sqft, TOD_MIN_LOT_SQFT),
+    slu_urban: true,
+  };
+  return todIneligibleReason(relaxed) === null;
+}
+
 function todEnvelope(parcel: Parcel, opts: TodEnvelopeOpts = {}): Envelope {
-  const envelope = todTierEnvelope(parcel, opts);
+  const asked = opts.tier ?? "base";
+  const tier: TodTier = pdtApprovalFallback(parcel, asked) ? "major_sd" : asked;
+  const envelope = todTierEnvelope(parcel, { ...opts, tier });
+  const tod_permit = todPermit(parcel, envelope, tier);
   // § 21-9.100-8(c): the special district's parking placement applies to
   // every lot in it, whatever the tier
   return parcel.tod_regime === "pdt"
-    ? { ...envelope, front_no_parking_ft: PDT_FRONT_NO_PARKING_FT }
-    : envelope;
+    ? {
+        ...envelope,
+        tod_permit,
+        front_no_parking_ft: PDT_FRONT_NO_PARKING_FT,
+      }
+    : { ...envelope, tod_permit };
 }
 
 function todTierEnvelope(parcel: Parcel, opts: TodEnvelopeOpts = {}): Envelope {
@@ -421,6 +483,7 @@ export function parcelInputs(
     if (set.max_far == null)
       inputs.far_without_bonus = envelope.far_without_bonus;
     inputs.front_no_parking_ft = envelope.front_no_parking_ft;
+    inputs.tod_permit = set.tod_permit ?? envelope.tod_permit;
     if (envelope.bmx3_uses) inputs.bmx3_uses = true;
   } else if (envelope.open_space_bonus !== undefined) {
     inputs.open_space_bonus = envelope.open_space_bonus;

@@ -129,7 +129,7 @@ calcParcel("bill6", parcel, {
 | --- | --- | --- |
 | `program` | `"bill6"`, `"standard"`, `"bill7"`, `"tod"` or `"h201"`, lowercase | Anything else runs `"bill6"` |
 | `zone_class` | The district code as the Land Use Ordinance writes it, uppercase: `"A-2"`, `"AMX-3"`, `"BMX-4"`, `"B-2"`, `"I-2"`; Waikiki is `"Apart"` or `"ApartMix"` | `"a-2"` or an unknown code has no FAR, so `calcParcel` builds nothing; with your own `max_far` it builds, but without the zone's coverage and retail rules |
-| `affordable_ami`, `market_ami` | `"ami_"` plus a bracket from 10 to 140 in steps of 10, such as `"ami_80"` | Other numbers (`"ami_85"`) are scaled from the 50% row and won't match the published HHFDC limits |
+| `affordable_ami`, `market_ami` | `"ami_"` plus a bracket from 10 to 140 in steps of 10, such as `"ami_80"`; `market_ami` goes on to `"ami_180"` (`MAX_MARKET_AMI`), with rents above 140% scaled from the 50% row, as HHFDC's table is linear in AMI | Other numbers (`"ami_85"`) are scaled from the 50% row and won't match the published HHFDC limits |
 | `unit_type` | `"studio_100"`, `"studio75_1br25"`, `"studio50_1br50"`, `"studio25_1br75"`, `"one_bb_100"`, `"one_br50_2br50"`, `"two_bb_100"` or `"third_each"` | Anything else is treated as all one-bedroom |
 | `affordability` (201H) | `0.51` or more | Below 50% + 1 of units, `calcSingle` throws |
 | `permanent_rate`, `amort_years` | Above `0` | `0` makes the IRR, equity multiple, profit and ROI `NaN` |
@@ -169,7 +169,7 @@ validateInputs({ program: "tod", zone_class: "bmx-3", permanent_rate: 0, hold_ye
 
 Height limits and FARs of 0 or below are accepted, and build nothing: the Citywide View's levers can take a parcel there. Infinity isn't a number JSON can carry, so it's rejected too; to turn the height step-back off, set `stepback_trigger_ft` to the height limit.
 
-It rejects unknown fields, values outside each input's allowed set (`ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `PROGRAM_IDS` and the other exported lists), numbers that aren't finite or are out of range, and 201H affordability below 0.51.
+It rejects unknown fields, values outside each input's allowed set (`ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `MARKET_AMI_LEVELS`, `PROGRAM_IDS` and the other exported lists), numbers that aren't finite or are out of range, and 201H affordability below 0.51.
 
 The same rules are published as JSON Schemas (draft 2020-12): `INPUTS_SCHEMA`, `LEVERS_SCHEMA` and `PARCEL_SCHEMA`, for an API's request validation and documentation, forms, or code in other languages. Both the validators and the schemas are built from one spec per input (`INPUT_FIELDS`, `PARCEL_FIELDS`), so they always agree.
 
@@ -281,7 +281,7 @@ calcSingle({
 | `InvalidInputError` | Thrown by `calcSingle` and `calcParcel` on invalid inputs; `errors` lists every problem |
 | `INPUTS_SCHEMA`, `LEVERS_SCHEMA`, `PARCEL_SCHEMA` | The same rules as JSON Schemas |
 | `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description |
-| `PROGRAM_IDS`, `ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `STATION_AREAS`, `GRANT_TYPES`, `GRANT_UNITS`, `PARK_OPTIONS`, `FEE_BASES`, `OPEN_SPACE_BONUS_MODES`, `BUSINESS_HOUSING_OPTIONS`, `TOD_REGIMES`, `TOD_PRECINCTS`, `TOD_TIERS` | The allowed values of each input that takes a fixed set |
+| `PROGRAM_IDS`, `ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `MARKET_AMI_LEVELS`, `STATION_AREAS`, `GRANT_TYPES`, `GRANT_UNITS`, `PARK_OPTIONS`, `FEE_BASES`, `OPEN_SPACE_BONUS_MODES`, `BUSINESS_HOUSING_OPTIONS`, `TOD_REGIMES`, `TOD_PRECINCTS`, `TOD_TIERS`, `TOD_PERMITS` | The allowed values of each input that takes a fixed set |
 
 The package also exports the rules behind the model, such as the zoning FAR tables, the TOD rules, the parking and loading requirements, and the water charges, for use in your own calculations. Their TypeScript types document each one.
 

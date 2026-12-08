@@ -59,7 +59,7 @@ export const FEASIM_DEFAULTS = {
   const_months: DEFAULT_CONST_MONTHS,
   leaseup_months: 9,
   // ── operations and value ──────────────────────────────────────────────────
-  // market projects, property tax included
+  // market projects, before property tax (taxed separately in NOI)
   opex_ratio: 0.3,
   // unset: the model's own rate, a flat DEFAULT_CAP_RATE (5.1%); set it to
   // use another

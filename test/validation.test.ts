@@ -27,13 +27,16 @@ import {
   validateInputs,
   validateLevers,
   validateParcel,
+  MARKET_AMI_LEVELS,
+  MAX_MARKET_AMI,
   ZONE_CLASSES,
   type FieldSpecs,
   type Parcel,
   type ProgramId,
 } from "../src";
 import { COST_PER_ZONE } from "../src/calculations/shared/constants";
-import { UNIT_MIX } from "../src/calculations/shared/units";
+import { INCOME_LIMITS } from "../src/calculations/shared/hhfdc-prices";
+import { rentByAmi, UNIT_MIX } from "../src/calculations/shared/units";
 import {
   INDUSTRIAL_ZONES,
   LOT_COVERAGE,
@@ -312,6 +315,40 @@ describe("allowed values come from the model's own tables", () => {
     expect(AMI_LEVELS[0]).toBe("ami_10");
     expect(AMI_LEVELS.at(-1)).toBe("ami_140");
     expect(AMI_LEVELS).toHaveLength(14);
+  });
+
+  it("market AMI runs past the HHFDC brackets to MAX_MARKET_AMI", () => {
+    expect(MARKET_AMI_LEVELS.slice(0, AMI_LEVELS.length)).toEqual(AMI_LEVELS);
+    expect(MARKET_AMI_LEVELS.at(-1)).toBe(`ami_${MAX_MARKET_AMI}`);
+    expect(MARKET_AMI_LEVELS).toHaveLength(18);
+    for (const ami of MARKET_AMI_LEVELS)
+      expect(validateLevers({ market_ami: ami }).ok, ami).toBe(true);
+    expect(validateLevers({ market_ami: "ami_190" }).ok).toBe(false);
+    // affordable rents stay on the published brackets
+    expect(validateLevers({ affordable_ami: "ami_150" }).ok).toBe(false);
+  });
+
+  it("rents above 140% AMI scale the 50% row, which the table is linear in", () => {
+    // every published bracket is the 50% row scaled, so the rows past the
+    // table are too
+    for (const [pct, row] of Object.entries(INCOME_LIMITS))
+      row.forEach((v, i) =>
+        expect(v, `${pct}% AMI, ${i + 1} people`).toBeCloseTo(
+          (INCOME_LIMITS[50][i] * Number(pct)) / 50,
+          -1,
+        ),
+      );
+    for (const unit of ["studio", "one_bb", "two_bb", "three_bb"])
+      expect(rentByAmi("ami_180", unit), unit).toBeCloseTo(
+        rentByAmi("ami_90", unit) * 2,
+        -1,
+      );
+  });
+
+  it("the model runs at the top market AMI", () => {
+    const r = calcSingle({ ...lot, market_ami: `ami_${MAX_MARKET_AMI}` });
+    expect(Number.isFinite(r.rlv)).toBe(true);
+    expect(r.max_units).toBeGreaterThan(0);
   });
 });
 

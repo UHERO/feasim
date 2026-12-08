@@ -2,7 +2,7 @@
 // Part of the shared model.
 
 import { FEES } from "./constants";
-import { type SliderInputs } from "./types";
+import { type SliderInputs, type TodPermit } from "./types";
 
 // the industrial districts (TOD rules for them are in tod.ts)
 export const INDUSTRIAL_ZONES = ["I-1", "I-2", "I-3", "IMX-1"];
@@ -379,18 +379,55 @@ export function planReviewFee(original_permit_fee: number): number {
   if (fee > 25000) return 25000;
   return fee;
 }
-// special district processing fee
+// major special district permit processing fee: acres round up at .45, as
+// in DPP's examples (0.44 acre -> 0, 4.46 -> 5)
 export function specialDistrictFee(lot_sqft: number): number {
+  const sd = FEES.special_district;
   const acres = lot_sqft / 43560;
   const decimal_part = acres - Math.floor(acres);
   const acres_rounded =
     decimal_part >= 0.45 ? Math.ceil(acres) : Math.floor(acres);
-  const fee = 800 + 300 * acres_rounded;
-  return Math.min(fee, 15000);
+  const fee = sd.major_processing + sd.major_per_acre * acres_rounded;
+  return Math.min(fee, sd.major_processing_cap);
 }
-// special district total application fee
+// major special district permit, review fee included
 export function specialDistrictTotal(lot_sqft: number): number {
-  return 400 + specialDistrictFee(lot_sqft);
+  return FEES.special_district.major_review + specialDistrictFee(lot_sqft);
+}
+/**
+ * a TOD project's permit fees (soft costs), by the permits it needs:
+ * Table 21-9.8 for the special district permits; PD-T approval needs a
+ * major special district permit too (DPP's PD-T instructions); IPD-T lots
+ * are outside the special districts, so IPD-T approval needs none
+ */
+export function todPermitFees(
+  permit: TodPermit,
+  lot_sqft: number,
+): { zoning_application: number; special_district: number } {
+  switch (permit) {
+    case "none":
+      return { zoning_application: 0, special_district: 0 };
+    case "sd_minor":
+      return {
+        zoning_application: 0,
+        special_district: FEES.special_district.minor,
+      };
+    case "sd_major":
+      return {
+        zoning_application: 0,
+        special_district: specialDistrictTotal(lot_sqft),
+      };
+    case "pdt":
+      return {
+        zoning_application: FEES.zoning.tod_application,
+        special_district: specialDistrictTotal(lot_sqft),
+      };
+    case "ipdt":
+      return {
+        zoning_application: FEES.zoning.tod_application,
+        special_district: 0,
+      };
+  }
 }
 // wastewater system facility charge
 export function wastewaterFee(

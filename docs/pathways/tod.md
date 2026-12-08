@@ -39,7 +39,7 @@ PD-T has four tiers and IPD-T has two; Base is the default for both. Minor and m
 | IPD-T | Base | Underlying zoning plus the zone's open-space bonus | Zoned height | Nothing: by right |
 | IPD-T | IPD-T Approval | 2 × underlying FAR, at most 7.5; in B-2, BMX-3, BMX-4 and IMX-1 the FAR doubles after the open-space bonus (§ 21-9.100-5(e)(1)(C)); a station plan's FAR where higher | The station plan's height (or the zoned height if higher); with no plan figure, 2 × zoned height, at most 450 ft | Council approval of a conceptual plan; 20,000 sq ft minimum; entirely in the State urban district |
 
-Underlying FAR is Table 21-3.3 for the apartment and AMX districts (as amended by Ord. 26-7) and Table 21-3.4 for business (B-1 1.0, B-2 2.5, BMX-3 2.5, BMX-4 4.0). Every tier above Base is a best case: the model assumes the council grants the full bonus and does not price the community benefits, extra fees or longer permitting.
+Underlying FAR is Table 21-3.3 for the apartment and AMX districts (as amended by Ord. 26-7) and Table 21-3.4 for business (B-1 1.0, B-2 2.5, BMX-3 2.5, BMX-4 4.0). Every tier above Base is a best case: the model assumes the council grants the full bonus and does not price the community benefits or longer permitting. Each tier's permit fees are charged (see [Fees, waivers and taxes](#fees-waivers-and-taxes)).
 
 ### Eligibility and statuses
 
@@ -49,8 +49,10 @@ Every parcel gets one of four statuses at its regime's tier, checked in this ord
 | --- | --- | --- | --- | --- |
 | Not modeled | The parcel data has no height limit | Nothing | Gray | Left out |
 | Not applicable | Housing is not permitted in the zone at this tier (see Industrial zones) | 0 units | Orange | Left out |
-| Ineligible | Outside every TOD boundary; zone not in § 21-9.100-5(b)(5); lot under 20,000 sq ft; or not entirely in the State urban district. The last two don't apply to PD-T minor and major permits. IPD-T industrial lots that fail these are not applicable instead (see Industrial zones) | The base zoning envelope; at most 10 units in IMX-1 under PD-T | Feasibility color | Counted |
+| Ineligible | Outside every TOD boundary; zone not in § 21-9.100-5(b)(5); lot under 20,000 sq ft; or not entirely in the State urban district. The last two don't apply to PD-T minor and major permits, so at PD-T Approval a PD-T lot that fails only those two falls back to the Major Permit (see below). IPD-T industrial lots that fail these are not applicable instead (see Industrial zones) | The base zoning envelope; at most 10 units in IMX-1 under PD-T | Feasibility color | Counted |
 | Eligible | Clears every check | The tier's envelope | Feasibility color | Counted |
+
+**PD-T Approval fallback.** PD-T approval needs a site of at least 20,000 sq ft entirely in the State urban district (§ 21-9.100-10(a)(1); DPP's PD-T instructions), but a major special district permit needs neither (Table 21-9.8). A developer whose PD-T lot can't get approval would seek a major permit instead, so at the PD-T Approval tier such a lot gets the Major Permit envelope and fee, is eligible, and its envelope's `tod_permit` is `"sd_major"` (the model adds no status note; analytics decides how to flag it). Approval never builds less than the Major Permit on these lots. A lot whose zone is not eligible still falls back to Base. In the Citywide View's parcel set this applies to 327 PD-T lots (313 under 20,000 sq ft, 14 not entirely urban), adding about 7,100 units at PD-T Approval.
 
 Eligible districts (§ 21-9.100-5(b)(5)): A-1, A-2, A-3, AMX-1, AMX-2, AMX-3, B-1, B-2, BMX-3, BMX-4, resort, I-1, I-2, I-3 and IMX-1. The 20,000 sq ft minimum is applied per lot: the model does not combine adjacent lots into one project, which the law allows.
 
@@ -158,7 +160,19 @@ Table 29-1.4 (see [Standard](bill6.md#affordability)) requires IPD-T, PD-T and T
 
 **Wastewater system facility charges:** waived for affordable dwelling units provided pursuant to a planned development-transit permit (§ 21-9.100-10) or an interim planned development-transit permit (§ 21-9.100-5).
 
-**TOD permit fees:** a $15,000 zoning application fee and the special district permit fee ($1,200 plus $300 per acre, at most $15,400), added to soft costs. Both are charged at every tier, including Base, and the model charges one special district fee whether the project would need a minor or a major permit.
+**TOD permit fees:** each tier pays the permits it needs, added to soft costs as the zoning application and special district lines (`todPermit` in `parcels.ts`, `todPermitFees` in `calculations/shared/zoning.ts`).
+
+| Regime and tier | Permits | Fees |
+| --- | --- | --- |
+| PD-T Base, site under 1 acre | None: new construction is exempt ([Table 21-9.8](https://www4.honolulu.gov/docushare/dsweb/Get/Document-361723/Table_21_9.8_FAR_Height.pdf)) | $0 |
+| PD-T Base, site of 1 acre or more | Minor special district permit (Table 21-9.8) | $600 |
+| PD-T Minor Permit | Minor special district permit | $600 |
+| PD-T Major Permit | Major special district permit; no minor permit needed (Table 21-9.8 note) | $1,200 plus $300 per acre, at most $15,400 |
+| PD-T Approval | PD-T approval plus a major special district permit ([DPP PD-T instructions](https://www.honolulu.gov/dpp/wp-content/uploads/sites/56/2025/12/PD-T-and-IPD-T-Instructions-11.25.25.pdf)) | $15,000 plus the major permit fee |
+| IPD-T Base | None: IPD-T lots are outside the special districts | $0 |
+| IPD-T Approval | IPD-T approval | $15,000 |
+
+Fees are from DPP's application instructions (November 2025): minor permit $200 review + $400 processing ([source](https://www.honolulu.gov/dpp/wp-content/uploads/sites/56/2025/12/SDD-Minor-11.25.25.pdf)); major permit $400 review + $800 processing + $300 per acre or major fraction, processing capped at $15,000, acres rounding up at .45 as in DPP's examples ([source](https://www.honolulu.gov/dpp/wp-content/uploads/sites/56/2025/12/SDD-Major-11.25.25.pdf)); PD-T and IPD-T approval $400 review + $14,600 processing ([source](https://www.honolulu.gov/dpp/wp-content/uploads/sites/56/2025/12/PD-T-and-IPD-T-Instructions-11.25.25.pdf)). IMX-1 housing under PD-T needs a minor permit (Table 21-9.8), so a PD-T IMX-1 lot that can't get the tier's bonus pays $600. A lot that can't get its tier's bonus builds the underlying zoning and pays as at Base. DPP's combined PD-T and IPD-T instructions also ask for a special district permit with an IPD-T application; IPD-T lots are outside the special districts, so none is charged. The standalone calculator (no parcel, no tier) charges PD-T approval, as it models an approved project. Permitting time is set by the user and does not follow the tier.
 
 **Building permit, plan review and BWS water charges:** charged on market units under the default Impact Fees toggle (Market Units Only).
 

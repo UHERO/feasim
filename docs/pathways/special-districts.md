@@ -14,6 +14,7 @@ Special districts are not a separate pathway in the code. The Waikiki Special Di
 | FAR | Standard (post Ord. 26-7) and 201H: 4.0. Before Ord. 26-7: 0.00003 × lot + 1.3 under 20,000 sq ft, else 1.9. Bill 7: 4.0 |
 | Open space | 35% of the lot must stay open (50% when FAR is 1.5 or more); the stricter of that and the coverage cap governs (Waikiki Special District standards) |
 | Lot coverage | 100%, less the required open space (Bill 7: 80%) |
+| Open-space bonus | None: Table 21-9.6(B) gives the Apartment Precinct no bonus; the Waikiki Special District's floor area bonus is only in the resort precincts (§ 21-9.80-6(c)(1), § 21-9.80-7(c)(1) before Bill 64 (2023)). The § 21-3.120-2(c) bonus is for B-2, BMX-3 and BMX-4 only |
 | Ground-floor retail | Apartment Mixed Use Subprecinct only, up to 60% of the lot |
 
 The open-space set-aside is keyed on the FAR the envelope actually uses, including a Max FAR override, so a FAR set to 1.5 or more triggers the larger 50% set-aside.
@@ -38,4 +39,3 @@ Table 29-1.4 (see [Standard](bill6.md#affordability)) requires 15%, 10% or 5% of
 
 - Other special districts (Hawaii Capital, Diamond Head, Punchbowl, Chinatown, Thomas Square and others): their parcels run under their underlying zoning.
 - Special district permit fees outside TOD.
-- An open-space bonus in the Waikiki precincts: the § 21-3.120-2(c) bonus applies only to B-2, BMX-3 and BMX-4 in the model.
