@@ -49,11 +49,26 @@ export const ZONE_CLASSES: readonly string[] = [
 /** The unit mixes `unit_type` takes (the keys of UNIT_MIX). */
 export const UNIT_TYPES: readonly string[] = Object.keys(UNIT_MIX);
 
-/** The AMI levels `affordable_ami` and `market_ami` take: "ami_10" to
- *  "ami_140", the brackets of the HHFDC income limits. */
+/** The AMI levels `affordable_ami` takes: "ami_10" to "ami_140", the
+ *  brackets of the HHFDC income limits. */
 export const AMI_LEVELS: readonly string[] = Object.keys(INCOME_LIMITS).map(
   (pct) => `ami_${pct}`,
 );
+
+/** The highest AMI `market_ami` takes, %. */
+export const MAX_MARKET_AMI = 180;
+
+/** The AMI levels `market_ami` takes: the HHFDC brackets, then steps of 10 to
+ *  MAX_MARKET_AMI. Above 140%, rentByAmi scales the 50% row (exact, since
+ *  HHFDC's table is linear in AMI). */
+const TOP_HHFDC_AMI = Math.max(...Object.keys(INCOME_LIMITS).map(Number));
+export const MARKET_AMI_LEVELS: readonly string[] = [
+  ...AMI_LEVELS,
+  ...Array.from(
+    { length: Math.max(0, (MAX_MARKET_AMI - TOP_HHFDC_AMI) / 10) },
+    (_, i) => `ami_${TOP_HHFDC_AMI + (i + 1) * 10}`,
+  ),
+];
 
 /** The rail station areas `station_area` takes (the keys of TOD_PLAN_STANDARDS). */
 export const STATION_AREAS: readonly string[] = Object.keys(TOD_PLAN_STANDARDS);
@@ -210,7 +225,7 @@ export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
   },
   market_ami: {
     type: "string",
-    enum: AMI_LEVELS,
+    enum: MARKET_AMI_LEVELS,
     description: 'Rent level standing in for market rent, such as "ami_120".',
   },
   affordability: {
