@@ -122,6 +122,10 @@ Levers are user inputs. The defaults are set once, in `src/defaults.ts`: `FEASIM
 | `lotAfterOpenSpace` / `openSpaceRatio` | Function |  | Public open space for the bonus is earned at 5:1 in B-2 and BMX-3 and 10:1 in BMX-4 (`OPEN_SPACE_FLOOR_PER_SQFT`), so 1.0 FAR of bonus gives up lot_sqft/5 (BMX-4: lot_sqft/10) of ground. Arcades are not modeled. | ROH 21-3.110-1(c)(5); 21-3.120-2(c)(7)-(8) |  | shared/zoning.ts |
 | `zoneHeightCap` | Function |  | The district's own height rules over the zoning map's, in every pathway but Bill 7 (TOD: the zoned height its tiers start from): BMX-4 above 350 ft only on lots of 35,000 sq ft or more (`BMX4_TALL_HEIGHT`, `BMX4_TALL_MIN_LOT_SQFT`; the major permit and 35% open space it also needs are not modeled). Applied in Standard, Before Ord. 26-7 and 201H as the starting height; the Max Height lever can still go above it. B-1's 40 ft (Table 21-3.4) is in the parcel data as its zoned height. | ROH Table 21-3.4; 21-3.120-1(a) | 5 Years | shared/zoning.ts |
 | `BILL7_FAR` | Constant | 4 | Bill 7 statutory FAR; also Bill 7's fallback FAR (`FALLBACK_LOTS`). | ROH 32 | Yearly | shared/constants.ts |
+| `BILL7_ELIGIBLE_DISTRICTS` | Table | 10 districts | Districts Bill 7 applies in: A-1/2/3, AMX-1/2/3, BMX-3/4, Apart, ApartMix. Elsewhere `pathwayEnvelope` returns `not_applicable` with FAR 0, and `parcelInputs` keeps FAR at 0 whatever a lever sets. | ROH 32 | Yearly | shared/constants.ts |
+| `BILL7_TAX_EXEMPT_MAX_AMI` | Constant | 80 | Highest affordable AMI, %, at which Bill 7's improvements are exempt from real property tax. | ROH 32 | Yearly | shared/constants.ts |
+| `TAX_EXEMPTION_YEARS` | Constant | 15 | Years the Bill 7 and TOD improvement exemptions run (`HOLD.tax_exemption_years`). | ROH 32 | Yearly | shared/constants.ts |
+| `BILL7_AFFORDABLE_SHARE` | Constant | 0.8 | Share of Bill 7 units that rent as affordable, rounded up to whole units; the rest rent at market. | ROH 32 | Yearly | shared/constants.ts |
 | `BILL7_MAX_HEIGHT` | Constant | 60 | Bill 7 height cap, ft. Applied in pathwayEnvelope; a height lever overrides it. | ROH 32 | Yearly | shared/constants.ts |
 | Bill 7 lot coverage (coverage) | Inline constant | 0.8 | Bill 7's own 80% maximum building area; overridable with the coverage lever. | ROH 32 | Yearly | calc-bill7.ts |
 
@@ -147,6 +151,8 @@ Levers are user inputs. The defaults are set once, in `src/defaults.ts`: `FEASIM
 | `calcFarTod` | Function |  | IPD-T FAR = 2 x base + open-space bonus (2 x (base + bonus) for DOUBLE_AFTER_BONUS zones), capped at 7.5; a higher station-area plan FAR replaces it. | ROH 21-9.100-5(e)(1) | 2 Years | shared/tod.ts |
 | `DOUBLE_AFTER_BONUS` | Table | 4 zones | Zones where FAR doubles after the open-space bonus: B-2, BMX-3, BMX-4, IMX-1. | ROH 21-9.100-5(e)(1)(C) | 2 Years | shared/tod.ts |
 | `todUseZone` | Function |  | IPD-T imports BMX-3 uses into every district but BMX-4. | ROH 21-9.100-5(d)(1) |  | shared/tod.ts |
+| `PDT_LADDER` | Table | 3.5 / 7.0; 1.2x / 2x; +60 / +120 ft | The PD-T ladder `calcFarPdt` and `todHeightPdt` read: BMX-3/B-2 fixed FARs, the PDT_SCALED multiples, and the minor/major permit height additions and caps. | ROH 21-9.100-8(a)(1) | 2 Years | shared/tod.ts |
+| `PDT_STATION_AREAS`, `IPDT_STATION_AREAS` | Table | 4 / 5 station areas | Station areas with lots in a TOD special district (PD-T) and outside one (IPD-T), from each `TOD_PLAN_STANDARDS` entry's `regimes`. East Kapolei has both. |  | 2 Years | shared/tod.ts |
 | `calcFarPdt` | Function |  | PD-T FAR ladder: BMX-3/B-2 PD-T 7.0, minor/major permit 3.5; PDT_SCALED zones (A, AMX, I, IMX-1) 2.0x base with PD-T, 1.2x with a permit; B-1, BMX-4, resort no uplift. | ROH 21-9.100-8(a)(1)(A) | 2 Years | shared/tod.ts |
 | `PDT_SCALED` | Table | 10 zones | Zones on the scaled PD-T FAR ladder: A-1/2/3, AMX-1/2/3, I-1/2/3, IMX-1. | ROH 21-9.100-8(a)(1)(A) | 2 Years | shared/tod.ts |
 | `todHeightPdt` | Function |  | PD-T heights: minor permit min(base + 60, 2x base); major permit min(base + 120, 3x base); both capped at the map's parenthetical bonus height; PD-T approval reaches the parenthetical, or the major height where the map shows none. | ROH 21-9.100-8(a)(1)(D) | 2 Years | shared/tod.ts |
@@ -379,6 +385,8 @@ Every default is set once, in `src/defaults.ts`. The pathway defaults (`FEASIM_D
 
 | Name | Kind | Value | What it is | Source | Review | File |
 | --- | --- | --- | --- | --- | --- | --- |
+| `VERDICT_THRESHOLDS` | Table | 4 metrics | Each metric's marginal and strong cut-offs, which the four level functions below read. Return on cost's are offsets from the result's target ROC. |  |  | feasibility.ts |
+| `OVERALL_RULE` | Table | 0.5 / 0.75 | How `overallLevel` combines the metrics: poor at half or more poor, strong at none poor and three-quarters or more strong (both rounded up), poor with no metric scored. |  |  | feasibility.ts |
 | `rocLevel` | Function | target - 0.01 / target | Return on cost: poor below target ROC - 100 bps, marginal within 100 bps, strong at or above target ROC (cap rate + DEFAULT_TARGET_SPREAD). |  |  | feasibility.ts |
 | `rlvLevel` | Function | 0.9 / 1.1 | RLV per sq ft / land price: poor below 90%, marginal 90-110%, strong 110%+. |  |  | feasibility.ts |
 | `equityMultipleLevel` | Function | 2 / 2.5 | Development-grade equity multiple bands. |  |  | feasibility.ts |

@@ -9,7 +9,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   BILL7_FAR,
+  CALCULATOR_TOD,
+  calculatorEnvelopeOpts,
+  calculatorInputs,
+  calculatorParcel,
   calcSingle,
+  EXAMPLE_LOTS,
+  INPUT_FIELDS,
   legalParkingRatio,
   overallLevel,
   pathwayEnvelope,
@@ -296,6 +302,100 @@ describe("calculator Bill 7 and the zone", () => {
     const r = calcSingle({ ...base, zone_class: undefined });
     expect(r.permitting_months).toBe(DEFAULT_PERMITTING_MONTHS);
     expect(r.const_months).toBe(DEFAULT_CONST_MONTHS);
+  });
+});
+
+describe("calculatorInputs reproduces the calculator", () => {
+  // each case's lot and TOD choices, as the calculator's levers set them;
+  // TOD's lot height is the zoned height (the plain TOD case's)
+  const lotOf = (name: string, inputs: SliderInputs) => ({
+    lot: {
+      lot_sqft: inputs.lot_sqft!,
+      zone_class: inputs.zone_class!,
+      height_limit:
+        inputs.program === "tod"
+          ? CASES.tod.height_limit!
+          : inputs.height_limit!,
+    },
+    tod:
+      name in TOD_CASES
+        ? {
+            tod_regime: TOD_CASES[name as keyof typeof TOD_CASES].regime,
+            tier: TOD_CASES[name as keyof typeof TOD_CASES].tier,
+          }
+        : {},
+  });
+  // the case's levers: every input the caller sets, not the lot or envelope
+  const leversOf = (inputs: SliderInputs): Partial<SliderInputs> =>
+    Object.fromEntries(
+      Object.entries(inputs).filter(
+        ([k]) =>
+          INPUT_FIELDS[k as keyof SliderInputs].role === "lever" &&
+          k !== "height_limit" &&
+          k !== "max_far",
+      ),
+    );
+
+  it.each(cases)("%s: the same envelope and TOD permit", (name, inputs) => {
+    const { lot, tod } = lotOf(name, inputs);
+    const built = calculatorInputs(inputs.program, lot, {}, tod);
+    expect(built.height_limit).toBe(inputs.height_limit);
+    expect(built.max_far).toBeCloseTo(inputs.max_far!, 9);
+    expect(built.max_units).toBe(inputs.max_units);
+    expect(built.open_space_bonus ?? 0).toBe(inputs.open_space_bonus ?? 0);
+    expect(built.front_no_parking_ft).toBe(inputs.front_no_parking_ft);
+    expect(built.tod_permit).toBe(inputs.tod_permit);
+  });
+
+  it.each(cases)("%s: the same result", (name, inputs) => {
+    const { lot, tod } = lotOf(name, inputs);
+    const built = calculatorInputs(inputs.program, lot, leversOf(inputs), tod);
+    expect(calcSingle(built)).toEqual(calcSingle(inputs));
+  });
+
+  it("opens on the example lot, IPD-T base", () => {
+    for (const program of [
+      "bill6",
+      "standard",
+      "h201",
+      "bill7",
+      "tod",
+    ] as const) {
+      const built = calculatorInputs(program);
+      expect(built.lot_sqft, program).toBe(EXAMPLE_LOTS[program].lot_sqft);
+      expect(built.zone_class, program).toBe(EXAMPLE_LOTS[program].zone_class);
+    }
+    expect(calculatorParcel("tod", EXAMPLE_LOTS.tod)).toMatchObject({
+      tod_regime: CALCULATOR_TOD.tod_regime,
+      tod_precinct: CALCULATOR_TOD.tod_precinct,
+      slu_urban: true,
+    });
+    expect(calculatorEnvelopeOpts("tod")).toEqual({
+      tier: "base",
+      generous_height: true,
+    });
+  });
+
+  it("runs IPD-T's minor and major permits as base", () => {
+    for (const tier of ["minor_sd", "major_sd"] as const)
+      expect(
+        calculatorEnvelopeOpts("tod", { tod_regime: "ipdt", tier }),
+      ).toEqual({ tier: "base", generous_height: true });
+  });
+
+  it("outside TOD the lot's height is the limit, past Bill 7's 60 ft cap", () => {
+    const lot = { lot_sqft: 10000, zone_class: "A-2", height_limit: 90 };
+    expect(calculatorInputs("bill7", lot).height_limit).toBe(90);
+    expect(calculatorInputs("bill6", lot).height_limit).toBe(90);
+    // under TOD it is the zoned height the tier builds on
+    expect(
+      calculatorInputs(
+        "tod",
+        { ...lot, lot_sqft: 20000, zone_class: "AMX-1", height_limit: 30 },
+        {},
+        { tod_regime: "pdt", tier: "major_sd" },
+      ).height_limit,
+    ).toBe(90);
   });
 });
 

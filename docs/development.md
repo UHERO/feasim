@@ -29,8 +29,12 @@ npm run check:package  # build, then check the package resolves for ESM, CommonJ
 | A calculation every pathway shares | `src/calculations/shared/`: `pipeline.ts` (income, IRR, costs, loans), `strategies.ts` (hold and flip), `massing.ts` (floor plates, podium), `zoning.ts` (FAR, coverage, retail), `parking.ts`, `units.ts` (unit mix, rents), `tod.ts` |
 | How a real parcel's height or FAR is set | `src/parcels.ts` (`pathwayEnvelope`) |
 | A default assumption | `src/defaults.ts`: `FEASIM_DEFAULTS` if every pathway shares it, otherwise the pathway's own (`BILL7_DEFAULTS`, ...). The calculators and the dashboard read it from there |
-| The feasibility verdict | `src/feasibility.ts` |
-| A new model input, or a change to one | `SliderInputs` in `src/calculations/shared/types.ts` and its spec in `INPUT_FIELDS` (`src/validation.ts`); the typecheck fails until both agree. A parcel field: `Parcel` in `parcels.ts` and `PARCEL_FIELDS` |
+| The feasibility verdict | `VERDICT_THRESHOLDS` and `OVERALL_RULE` in `src/feasibility.ts` |
+| A new model input, or a change to one | `SliderInputs` in `src/calculations/shared/types.ts` and its spec in `INPUT_FIELDS` (`src/validation.ts`), with the `pathways` that read it and its `role`; the typecheck fails until both agree, and `test/metadata.test.ts` fails until `pathways` matches the pathways the model actually reads it in. A parcel field: `Parcel` in `parcels.ts` and `PARCEL_FIELDS` |
+| A new result field, or a change to one | `ParcelOutput` in `shared/types.ts` and its spec in `OUTPUT_FIELDS` (`src/outputs.ts`); the typecheck fails until both agree |
+| What the calculator (Project View) assumes about its lot | `src/calculator.ts` (`CALCULATOR_TOD`, `calculatorInputs`); `test/calculator.test.ts` checks it reproduces every case in the calculator fixture |
+| A pathway's name or summary | `PATHWAYS` in `src/pathways.ts` |
+| A pathway's parking rule, affordable AMI ceiling or lot size limits | `PATHWAY_POLICY` in `src/pathways.ts`; `test/metadata.test.ts` checks the parking rule against the model |
 | The values an input allows | The list it comes from: `PROGRAM_IDS` and the other choice lists in `shared/types.ts`, `UNIT_MIX` for unit types, `INCOME_LIMITS` for AMI levels, the district lists for zones. The types, validators and JSON Schemas follow |
 
 Remember the historical ids: `bill6` is the Standard (post Ord. 26-7) pathway and `standard` is the pre-Ord. 26-7 pathway.

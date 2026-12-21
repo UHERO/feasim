@@ -27,6 +27,7 @@ import {
   TOD_PERMITS,
   TOD_REGIMES,
   TOD_TIERS,
+  type ProgramId,
   type SliderInputs,
 } from "./calculations/shared/types";
 // types only: calcSingle and calcParcel import this module
@@ -85,6 +86,9 @@ export const H201_MIN_AFFORDABILITY = 0.51;
 interface FieldBase {
   description: string;
   deprecated?: true;
+  /** how the model treats a value, beyond its description: what unset or 0
+   *  means, or a value one pathway reads as another */
+  note?: string;
 }
 export interface NumberField extends FieldBase {
   type: "number";
@@ -93,13 +97,42 @@ export interface NumberField extends FieldBase {
   /** the value must be above this, not equal to it */
   exclusiveMin?: number;
   max?: number;
+  /** what the model takes when the field is unset */
+  default?: number;
 }
 export interface BooleanField extends FieldBase {
   type: "boolean";
+  /** what the model takes when the field is unset */
+  default?: boolean;
 }
 export interface StringField extends FieldBase {
   type: "string";
   enum?: readonly string[];
+  /** what the model takes when the field is unset */
+  default?: string;
+}
+
+/** What an input is for:
+ *  - "pathway": the pathway itself (`program`).
+ *  - "lot": the lot. `calcParcel` takes it from the parcel and ignores a lever.
+ *  - "lever": an assumption the caller sets; `calcParcel` takes it as a lever.
+ *  - "derived": worked out by `calcParcel` from the parcel's envelope. Set it
+ *    only to run `calcSingle` on a lot you describe yourself.
+ *  - "unused": no pathway reads it (the for-sale inputs, and deprecated ones). */
+export const INPUT_ROLES = [
+  "pathway",
+  "lot",
+  "lever",
+  "derived",
+  "unused",
+] as const;
+export type InputRole = (typeof INPUT_ROLES)[number];
+
+/** What every spec in INPUT_FIELDS, PARCEL_FIELDS and TOD_OPTION_FIELDS
+ *  carries besides its kind: the pathways whose results it can change, in
+ *  PROGRAM_IDS order (empty when none reads it). */
+export interface PathwaysSpec {
+  pathways: readonly ProgramId[];
 }
 
 type FieldFor<T> = [T] extends [number]
@@ -114,106 +147,179 @@ type RequiredKeys<T> = {
 }[keyof T];
 
 /** One spec per field of T, of the matching kind, marked required exactly
- *  where T requires it. */
-export type FieldSpecs<T> = {
+ *  where T requires it, with Extra on every spec. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export type FieldSpecs<T, Extra = {}> = {
   [K in keyof T]-?: FieldFor<NonNullable<T[K]>> &
+    Extra &
     (K extends RequiredKeys<T> ? { required: true } : { required?: never });
 };
+
+/** INPUT_FIELDS' type: every spec names its pathways and its role. */
+export type InputFieldSpecs = FieldSpecs<
+  SliderInputs,
+  PathwaysSpec & { role: InputRole }
+>;
 
 const FRACTION = { type: "number", min: 0, max: 1 } as const;
 const NON_NEGATIVE = { type: "number", min: 0 } as const;
 const POSITIVE = { type: "number", exclusiveMin: 0 } as const;
 
-/** Every model input (SliderInputs): its kind, allowed values and meaning. */
-export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
+// the pathways that read an input. ALL is every pathway; ZONING the three on
+// the zoning envelope (zoningEnvelope in calc-pathway.ts); NOT_BILL7 adds
+// TOD, for the choices calcSingle settles for every pathway but Bill 7 (the
+// open-space bonus, § 21-5.50-1(c)); NONE is no pathway
+const ALL = PROGRAM_IDS;
+const ZONING = ["bill6", "standard", "h201"] as const;
+const NOT_BILL7 = ["bill6", "standard", "tod", "h201"] as const;
+const NONE = [] as const;
+
+/** Every model input (SliderInputs): its kind, allowed values and meaning,
+ *  the pathways that read it and its role. */
+export const INPUT_FIELDS: InputFieldSpecs = {
   program: {
     type: "string",
     enum: PROGRAM_IDS,
     required: true,
+    pathways: ALL,
+    role: "pathway",
     description:
       "The pathway: bill6 (current zoning), standard (before Ord. 26-7), bill7, tod or h201.",
   },
 
   // ── the lot ──────────────────────────────────────────────────────────
-  lot_sqft: { ...POSITIVE, description: "Lot area, sq ft." },
+  lot_sqft: {
+    ...POSITIVE,
+    pathways: ALL,
+    role: "lot",
+    description: "Lot area, sq ft.",
+  },
   zone_class: {
     type: "string",
     enum: ZONE_CLASSES,
+    pathways: ALL,
+    role: "lot",
     description:
       'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
   },
   // 0 or below builds nothing; the Citywide View's levers can take a parcel there
   height_limit: {
     type: "number",
+    pathways: ALL,
+    role: "lever",
     description:
       "Height limit, ft. Overrides the pathway's envelope; 0 or below builds nothing.",
   },
   max_far: {
     type: "number",
+    pathways: ALL,
+    role: "lever",
     description:
       "Floor area ratio. Overrides the pathway's envelope; 0 or below builds nothing.",
   },
-  floor_height: { ...POSITIVE, description: "Floor-to-floor height, ft." },
-  setback: { ...NON_NEGATIVE, description: "Front, side and rear yards, ft." },
+  floor_height: {
+    ...POSITIVE,
+    pathways: ["bill6", "standard", "tod"],
+    role: "lever",
+    description: "Floor-to-floor height, ft.",
+    note: "201H and Bill 7 build 10 ft floors whatever it is set to.",
+  },
+  setback: {
+    ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
+    description: "Front, side and rear yards, ft.",
+  },
   coverage: {
     type: "number",
     exclusiveMin: 0,
     max: 1,
+    pathways: ["bill7"],
+    role: "lever",
     description:
-      "Lot coverage limit, as a share of the lot. Overrides the zone's.",
+      "Bill 7: lot coverage limit, as a share of the lot. The other pathways take the zone's.",
   },
   stepback_trigger_ft: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Building height that triggers the height step-back, ft.",
+    note: "Unset: the zone's step-back; Bill 7 has none.",
   },
   stepback_above_ft: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Height above which storeys step back, ft.",
+    default: 40,
+    note: "Read only when stepback_trigger_ft is set.",
   },
   stepback_ft_per_10ft: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description:
       "Extra side and rear setback per 10 ft of height above it, ft.",
+    default: 1,
+    note: "Read only when stepback_trigger_ft is set.",
   },
   open_space_bonus: {
     ...NON_NEGATIVE,
+    pathways: NOT_BILL7,
+    role: "derived",
     description: "Open-space FAR bonus taken (B-2, BMX-3, BMX-4).",
   },
   far_without_bonus: {
     ...NON_NEGATIVE,
+    pathways: NOT_BILL7,
+    role: "derived",
     description:
       "FAR without the open-space bonus, where it isn't max_far less the bonus.",
   },
   open_space_bonus_mode: {
     type: "string",
     enum: OPEN_SPACE_BONUS_MODES,
+    pathways: NOT_BILL7,
+    role: "lever",
     description:
       '"auto" takes the open-space bonus where it raises the residual land value; "on" always; "off" never.',
   },
   front_no_parking_ft: {
     ...NON_NEGATIVE,
+    pathways: ["tod"],
+    role: "derived",
     description:
       "TOD special districts: no ground-floor parking within this distance of the front lot line, ft.",
   },
   tod_permit: {
     type: "string",
     enum: TOD_PERMITS,
+    pathways: ["tod"],
+    role: "derived",
     description:
       'TOD: the permits the project needs, for their fees: "none", "sd_minor" or "sd_major" (special district permit), "pdt" (PD-T approval plus a major permit) or "ipdt" (IPD-T approval). Unset charges "pdt".',
+    default: "pdt",
+    note: "calcParcel works it out from the tier, unless a lever sets it.",
   },
   max_units: {
     ...NON_NEGATIVE,
     integer: true,
+    pathways: ["tod"],
+    role: "derived",
     description: "A cap on the unit count.",
   },
   bmx3_uses: {
     type: "boolean",
+    pathways: NOT_BILL7,
+    role: "derived",
     description:
       "An approved IPD-T project, which takes BMX-3 uses (§ 21-9.100-5(d)(1)).",
   },
   business_housing: {
     type: "string",
     enum: ["auto", ...BUSINESS_HOUSING_OPTIONS],
+    pathways: NOT_BILL7,
+    role: "lever",
     description:
       'B-1 and B-2 (§ 21-5.50-1(c)): "above" puts all housing above a nonresidential use, "min_floor_area" builds the minimum nonresidential floor area; "auto" keeps the better.',
   },
@@ -222,165 +328,241 @@ export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
   unit_type: {
     type: "string",
     enum: UNIT_TYPES,
+    pathways: ALL,
+    role: "lever",
     description:
       'Unit mix, such as "studio50_1br50" (half studios, half one-bedrooms).',
   },
+  // only Bill 7 and 201H build affordable units
   affordable_ami: {
     type: "string",
     enum: AMI_LEVELS,
+    pathways: ["h201", "bill7"],
+    role: "lever",
     description: 'Rent level of affordable units, such as "ami_80".',
   },
   market_ami: {
     type: "string",
     enum: MARKET_AMI_LEVELS,
+    pathways: ALL,
+    role: "lever",
     description: 'Rent level standing in for market rent, such as "ami_120".',
   },
   affordability: {
     ...FRACTION,
+    pathways: ["h201"],
+    role: "lever",
     description: "201H: share of units affordable; 0.51 or more.",
   },
   rental_split: {
     ...FRACTION,
+    pathways: NONE,
+    role: "unused",
     description: "Share of units for rent. Every pathway is 100% rental.",
   },
   sale_split: {
     ...FRACTION,
+    pathways: NONE,
+    role: "unused",
     description: "Share of units for sale. Every pathway is 100% rental.",
   },
   market_price: {
     ...NON_NEGATIVE,
+    pathways: NONE,
+    role: "unused",
     description: "Market sale price per unit, $.",
   },
   building_area_per_unit: {
     ...POSITIVE,
+    pathways: ["bill7"],
+    role: "lever",
     description: "Bill 7: one unit per this much permitted floor area, sq ft.",
   },
 
   // ── retail and parking ───────────────────────────────────────────────
   include_retail: {
     type: "boolean",
+    pathways: ALL,
+    role: "lever",
     description: "Build ground-floor retail where the zone permits it.",
   },
   retail_share: {
     ...FRACTION,
+    pathways: ALL,
+    role: "lever",
     description: "Ground-floor retail, as a share of the ground floor.",
   },
   retail_rent: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Retail rent, $ per sq ft per month.",
   },
   parking_ratio: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Stalls per unit. Unset: the Article 6 minimum.",
   },
+  // calcParcel copies the parcel's onto the inputs of these pathways
   parking_exempt: {
     type: "boolean",
+    pathways: ZONING,
+    role: "lot",
     description: "No off-street parking required (§ 21-6.20(a)).",
   },
 
   // ── costs and fees ───────────────────────────────────────────────────
   hard_cost_per_sqft: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Construction cost, $ per sq ft of building.",
   },
   land_cost: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Land price, $ per sq ft of lot.",
   },
+  // Bill 7 charges no impact fee, whatever is set
   impact_fee: {
     ...NON_NEGATIVE,
+    pathways: NOT_BILL7,
+    role: "lever",
     description: "School impact fee, $ per chargeable unit.",
   },
   waivable_fee_basis: {
     type: "string",
     enum: FEE_BASES,
+    pathways: ALL,
+    role: "lever",
     description:
       "Which units pay the waivable fees: all_units, market_units or none.",
   },
   park: {
     type: "string",
     enum: PARK_OPTIONS,
+    pathways: ALL,
+    role: "lever",
     description: "Park dedication: in_lieu (pay the fee) or exempt.",
   },
   grant_type: {
     type: "string",
     enum: GRANT_TYPES,
+    pathways: ["bill7"],
+    role: "lever",
     description: "Bill 7 grant: post_construct, pre_construct or none.",
   },
   grant_amount: {
     ...NON_NEGATIVE,
+    pathways: ["bill7"],
+    role: "lever",
     description:
       "Bill 7 grant per unit, $. Unset: the ordinance amount for the grant type.",
   },
   grant_units: {
     type: "string",
     enum: GRANT_UNITS,
+    pathways: ["bill7"],
+    role: "lever",
     description: "Bill 7: the units the pre-construction subsidy pays on.",
+    note: 'Read only when grant_type is "pre_construct".',
   },
   prevailing_wage_premium: {
     ...NON_NEGATIVE,
+    pathways: ["bill7"],
+    role: "lever",
     description:
       "Bill 7 pre-construction: extra cost of on-site labor at prevailing wages, as a share.",
+    note: 'Read only when grant_type is "pre_construct".',
   },
   onsite_labor_share: {
     ...FRACTION,
+    pathways: ["bill7"],
+    role: "lever",
     description:
       "Bill 7 pre-construction: on-site labor as a share of hard cost.",
+    note: 'Read only when grant_type is "pre_construct".',
   },
 
   // ── timing ───────────────────────────────────────────────────────────
   permitting_months: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Permitting period, months.",
   },
   const_months: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Construction period, months. 0 or unset takes the default.",
   },
   leaseup_months: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Lease-up period, months. Unset: from the absorption rate.",
   },
 
   // ── operations and value ─────────────────────────────────────────────
   opex_ratio: {
     ...FRACTION,
+    pathways: ALL,
+    role: "lever",
     description:
       "Operating expenses as a share of effective gross income, excluding property tax.",
   },
   cap_rate: {
     ...POSITIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Market cap rate (0.051 = 5.1%). Unset: the model's 5.1%.",
   },
 
   // ── financing ────────────────────────────────────────────────────────
   equity: {
     ...FRACTION,
+    pathways: ALL,
+    role: "lever",
     description: "Developer equity share of total cost (a floor).",
   },
   construction_rate: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Construction loan interest rate, annual.",
   },
   permanent_rate: {
     ...POSITIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Permanent loan interest rate, annual. Above 0.",
   },
   amort_years: {
     ...POSITIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Permanent loan amortization, years. Above 0.",
   },
   min_dscr: {
     ...POSITIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Minimum debt service coverage ratio for the permanent loan.",
   },
   hold_years: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Hold period, years. 0 selects the dev flip strategy.",
   },
   mortgage: {
     type: "number",
     deprecated: true,
+    pathways: NONE,
+    role: "unused",
     description:
       "Not read by the model; the permanent loan rate is permanent_rate.",
   },
@@ -388,91 +570,131 @@ export const INPUT_FIELDS: FieldSpecs<SliderInputs> = {
   // ── developer returns ────────────────────────────────────────────────
   target_return: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description:
       "Annual return carrying the land in the residual land value (0.115 = 11.5%).",
   },
   profit_margin: {
     ...NON_NEGATIVE,
+    pathways: ALL,
+    role: "lever",
     description: "Developer profit as a share of project cost.",
   },
   target_spread: {
     type: "number",
+    pathways: ALL,
+    role: "lever",
     description:
       "Return-on-cost target over the cap rate (0.015 = 1.5 points).",
   },
 };
 
-/** Every parcel field `calcParcel` reads (Parcel). */
-export const PARCEL_FIELDS: FieldSpecs<Parcel> = {
+/** Every parcel field `calcParcel` reads (Parcel), with the pathways whose
+ *  results it can change. */
+export const PARCEL_FIELDS: FieldSpecs<Parcel, PathwaysSpec> = {
   tmk: {
     type: "string",
+    pathways: ALL,
     description: "An ID such as the tax map key, copied onto the result.",
   },
-  lot_sqft: { ...POSITIVE, required: true, description: "Lot area, sq ft." },
+  lot_sqft: {
+    ...POSITIVE,
+    required: true,
+    pathways: ALL,
+    description: "Lot area, sq ft.",
+  },
   zone_class: {
     type: "string",
     enum: ZONE_CLASSES,
     required: true,
+    pathways: ALL,
     description:
       'Zoning district, uppercase as the Land Use Ordinance writes it ("A-2", "BMX-3").',
   },
   height: {
     ...NON_NEGATIVE,
     required: true,
+    pathways: ALL,
     description:
       "Height limit, ft. 0 if unknown: the pathway's default is used.",
+    note: "0 takes the pathway's default height (FALLBACK_LOTS); under TOD a lot with no height is not modeled (envelope status not_modeled).",
   },
   tod_regime: {
     type: "string",
     enum: TOD_REGIMES,
+    pathways: ["tod"],
     description:
       "pdt (in an adopted TOD special district) or ipdt (elsewhere). Leave out if the lot can't get a TOD permit.",
+    note: "Unset: outside every TOD special district boundary, so the lot builds its underlying zoning.",
   },
   slu_urban: {
     type: "boolean",
+    pathways: ["tod"],
     description: "Entirely in the State Land Use urban district.",
+    default: true,
+    note: "Only false rules a lot out; unset counts as urban.",
   },
   tod_map_bonus_height: {
     ...NON_NEGATIVE,
+    pathways: ["tod"],
     description:
       "PD-T: the bonus height in parentheses on the TOD zoning map, ft.",
+    note: "Under IPD-T approval it stands in for the station plan's height.",
   },
   station_area: {
     type: "string",
     enum: STATION_AREAS,
+    pathways: ["tod"],
     description: "The rail station area.",
+    note: "Read at IPD-T approval only, for the station plan's FAR and height.",
   },
   tod_precinct: {
     type: "string",
     enum: TOD_PRECINCTS,
+    pathways: ["tod"],
     description:
       '"core" (within 1/4 mile of the station) or "tiz" (1/4 to 1/2 mile).',
+    default: "tiz",
+    note: "Read at IPD-T approval only, for the station plan's FAR and height.",
   },
   parking_exempt: {
     type: "boolean",
+    pathways: ZONING,
     description: "No off-street parking required (§ 21-6.20(a)).",
+    default: false,
   },
 };
 
-/** Every TOD option `calcParcel` takes (TodEnvelopeOpts). */
-export const TOD_OPTION_FIELDS: FieldSpecs<TodEnvelopeOpts> = {
+/** Every TOD option `calcParcel` takes (TodEnvelopeOpts). Only TOD reads them. */
+export const TOD_OPTION_FIELDS: FieldSpecs<TodEnvelopeOpts, PathwaysSpec> = {
   tier: {
     type: "string",
     enum: TOD_TIERS,
+    pathways: ["tod"],
     description: "The TOD permit tier to run.",
+    default: "base",
+    note: "IPD-T treats minor_sd and major_sd as base: special district permits exist only in the PD-T special districts. A PD-T lot that can't get PD-T approval (under 20,000 sq ft, or not entirely urban) runs with_benefits as major_sd.",
   },
   density_bonus: {
     ...NON_NEGATIVE,
+    pathways: ["tod"],
     description: "IPD-T: § 21-3.120-2(b) bonus, in FAR.",
+    note: "Unset: the district's open-space bonus (openSpaceBonus).",
   },
   map_bonus_height: {
     ...NON_NEGATIVE,
+    pathways: ["tod"],
     description: "PD-T: the TOD zoning map's parenthetical height, ft.",
+    note: "Unset: the parcel's tod_map_bonus_height.",
   },
   generous_height: {
     type: "boolean",
+    pathways: ["tod"],
     description:
       "PD-T approval without a parenthetical: the major permit height.",
+    default: false,
+    note: "Unset or false, PD-T approval without a parenthetical keeps the zoned height.",
   },
 };
 
@@ -708,6 +930,8 @@ function propertySchema(spec: AnySpecs[string]): Record<string, unknown> {
     s.type = spec.type;
     if (spec.type === "string" && spec.enum) s.enum = [...spec.enum];
   }
+  if (spec.default !== undefined) s.default = spec.default;
+  if (spec.note) s.$comment = spec.note;
   if (spec.deprecated) s.deprecated = true;
   return s;
 }

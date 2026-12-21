@@ -171,7 +171,13 @@ Height limits and FARs of 0 or below are accepted, and build nothing: the Citywi
 
 It rejects unknown fields, values outside each input's allowed set (`ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `MARKET_AMI_LEVELS`, `PROGRAM_IDS` and the other exported lists), numbers that aren't finite or are out of range, and 201H affordability below 0.51.
 
-The same rules are published as JSON Schemas (draft 2020-12): `INPUTS_SCHEMA`, `LEVERS_SCHEMA` and `PARCEL_SCHEMA`, for an API's request validation and documentation, forms, or code in other languages. Both the validators and the schemas are built from one spec per input (`INPUT_FIELDS`, `PARCEL_FIELDS`), so they always agree.
+The same rules are published as JSON Schemas (draft 2020-12): `INPUTS_SCHEMA`, `LEVERS_SCHEMA` and `PARCEL_SCHEMA`, for an API's request validation and documentation, forms, or code in other languages. Both the validators and the schemas are built from one spec per input (`INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS`), so they always agree.
+
+Each spec also says:
+
+- `pathways`: the pathways whose results the field can change, such as `["bill7"]` for `grant_type` or `[]` for the unused for-sale inputs. The tests change every field under every pathway and fail if this list is wrong.
+- `role` (inputs only): `"lever"` for an assumption you set; `"lot"` for what `calcParcel` takes from the parcel and ignores as a lever (`lot_sqft`, `zone_class`, `parking_exempt`); `"derived"` for what `calcParcel` works out from the envelope (`max_units`, `open_space_bonus`, `far_without_bonus`, `front_no_parking_ft`, `tod_permit`, `bmx3_uses`), which you set only on a lot you describe yourself with `calcSingle`; `"unused"` for what no pathway reads; and `"pathway"` for `program`. `INPUT_ROLES` lists them.
+- `default` and `note`, where the field has them: what the model takes when it is unset (`tier` is `"base"`), and how it treats a value beyond the description (IPD-T runs `minor_sd` and `major_sd` as `base`; a parcel `height` of 0 takes the pathway's default). The JSON Schemas carry them as `default` and `$comment`.
 
 ### Results
 
@@ -191,6 +197,8 @@ Every function returns a `ParcelOutput`. Some of its fields:
 
 ***Note:*** rates are fractions, so `0.058` means 5.8% and money is in dollars.
 
+`OUTPUT_FIELDS` describes every result field: its kind, unit (`OUTPUT_UNITS`), whether it can be absent or null, and what it means. `OUTPUT_FIELD_NAMES` lists them, for an API that lets callers pick fields.
+
 ### The verdict
 
 `overallLevel(result)` scores four metrics:
@@ -202,7 +210,7 @@ Every function returns a `ParcelOutput`. Some of its fields:
 | Equity multiple | under 2.0× | 2.0–2.5× | 2.5× or more |
 | Levered IRR | under 8% | 8–12% | 12% or more |
 
-The project is **poor** if half or more of the metrics are poor, **strong** if none are poor and at least three of the four are strong, and **marginal** otherwise. `rocLevel`, `rlvLevel`, `equityMultipleLevel` and `irrLevel` give each metric on its own.
+The project is **poor** if half or more of the metrics are poor, **strong** if none are poor and at least three of the four are strong, and **marginal** otherwise. `rocLevel`, `rlvLevel`, `equityMultipleLevel` and `irrLevel` give each metric on its own. The cut-offs are exported as `VERDICT_THRESHOLDS`, and the rule that combines them as `OVERALL_RULE`.
 
 ## Examples
 
@@ -264,6 +272,15 @@ calcSingle({
 });
 ```
 
+6. The dashboard's calculator (Project View). `calculatorInputs` builds the inputs the calculator runs for a lot, so an app gets the same results without copying its assumptions: outside TOD the lot's height is the height limit; under TOD it is the zoned height, the lot is taken to be in the State urban district, PD-T approval takes the major permit height, and the permit fees follow the tier (`CALCULATOR_TOD`).
+
+```ts
+import { calcSingle, calculatorInputs } from "@uhero/feasim";
+
+const lot = { lot_sqft: 20000, zone_class: "AMX-1", height_limit: 30 };
+calcSingle(calculatorInputs("tod", lot, { land_cost: 150 }, { tod_regime: "pdt", tier: "major_sd" }));
+```
+
 ## API
 
 | Export | What it does |
@@ -280,7 +297,17 @@ calcSingle({
 | `validateInputs(inputs)`, `validateLevers(levers, program?)`, `validateParcel(parcel)`, `validateParcelRun(program, parcel, levers?, opts?)` | Check inputs without running the model: `{ ok, errors: [{ field, message }] }`. `calcSingle` and `calcParcel` run these and throw `InvalidInputError` |
 | `InvalidInputError` | Thrown by `calcSingle` and `calcParcel` on invalid inputs; `errors` lists every problem |
 | `INPUTS_SCHEMA`, `LEVERS_SCHEMA`, `PARCEL_SCHEMA` | The same rules as JSON Schemas |
-| `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description |
+| `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description, the pathways that read it, its role (`INPUT_ROLES`), and any default and note |
+| `OUTPUT_FIELDS`, `OUTPUT_FIELD_NAMES`, `OUTPUT_UNITS` | Every result field's kind, unit and description |
+| `VERDICT_THRESHOLDS`, `OVERALL_RULE`, `LEVELS` | The verdict's cut-offs and the rule that combines them |
+| `PATHWAYS`, `pathwayInfo(program)` | Each pathway's name, summary and methodology page |
+| `PATHWAY_POLICY` | What each pathway's law sets around the model: whether stalls default to the Article 6 minimum, and the affordable AMI ceiling and lot sizes it allows (those two not enforced by the model) |
+| `groundFloorRetailAllowed(program, zone_class)` | Whether the model can put ground-floor retail on a lot under a pathway |
+| `FINANCING` | The financing assumptions every run uses: the construction loan fee, contingency, cost and AMI escalation, disposition cost, property tax rate |
+| `BILL7_ELIGIBLE_DISTRICTS`, `BILL7_TAX_EXEMPT_MAX_AMI`, `TAX_EXEMPTION_YEARS` | The districts Bill 7 applies in (elsewhere its envelope is `not_applicable` and nothing is built); the highest affordable AMI that keeps Bill 7's improvements tax exempt; how long the Bill 7 and TOD exemptions run |
+| `BILL7_AFFORDABLE_SHARE`, `PDT_LADDER`, `PDT_STATION_AREAS`, `IPDT_STATION_AREAS` | Bill 7's affordable share; the PD-T permit ladder's FARs and heights; the station areas with PD-T and with IPD-T lots |
+| `ENVELOPE_STATUSES`, `ENVELOPE_STATUS_INFO` | The statuses a TOD envelope takes, what each means and whether totals count it |
+| `calculatorInputs(program, lot?, levers?, tod?)`, `calculatorParcel`, `calculatorEnvelopeOpts`, `CALCULATOR_TOD` | The inputs the dashboard's calculator runs for a hypothetical lot, and the assumptions behind them |
 | `PROGRAM_IDS`, `ZONE_CLASSES`, `UNIT_TYPES`, `AMI_LEVELS`, `MARKET_AMI_LEVELS`, `STATION_AREAS`, `GRANT_TYPES`, `GRANT_UNITS`, `PARK_OPTIONS`, `FEE_BASES`, `OPEN_SPACE_BONUS_MODES`, `BUSINESS_HOUSING_OPTIONS`, `TOD_REGIMES`, `TOD_PRECINCTS`, `TOD_TIERS`, `TOD_PERMITS` | The allowed values of each input that takes a fixed set |
 
 The package also exports the rules behind the model, such as the zoning FAR tables, the TOD rules, the parking and loading requirements, and the water charges, for use in your own calculations. Their TypeScript types document each one.
@@ -289,7 +316,7 @@ The package also exports the rules behind the model, such as the zoning FAR tabl
 
 The package also ships two fixtures, so that apps built on the model can test against the same cases at whatever version they have installed:
 
-- `test/data/calculator-defaults.json`: the calculator's default inputs for each pathway.
+- `test/data/calculator-defaults.json`: the calculator's default inputs for each pathway. `calculatorInputs` reproduces each case, TOD's permit fees (`tod_permit`) included.
 - `test/data/gauge-parcels.json`: 287 sample Oahu parcels (the smallest, median and largest lot in each zone) for each pathway.
 
 ```ts

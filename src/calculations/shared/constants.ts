@@ -130,6 +130,9 @@ export function conveyanceTax(
 export function sellingCosts(price: number): number {
   return price * FINANCING.disposition_cost + conveyanceTax(price);
 }
+/** Years the improvements are exempt from real property tax, for the
+ *  pathways with an exemption (Bill 7, TOD). */
+export const TAX_EXEMPTION_YEARS = 15;
 // hold strategy assumptions
 export const HOLD = {
   amort_years: 30,
@@ -152,7 +155,7 @@ export const HOLD = {
   // going-in to exit spread is 50-60 bps)
   exit_cap_spread_per_year: 0.00075,
   exit_cap_spread_max: 0.0075,
-  tax_exemption_years: 15,
+  tax_exemption_years: TAX_EXEMPTION_YEARS,
 };
 /** egi in a hold year (0 = the stabilized year): affordable rent grows with
  *  ami; market rent, parking and retail grow at rent growth less the age drag */
@@ -211,6 +214,27 @@ export const PREVAILING_WAGE = {
 /** Bill 7's height cap, ft, and statutory FAR (ROH Chapter 32). */
 export const BILL7_MAX_HEIGHT = 60;
 export const BILL7_FAR = 4.0;
+/** The share of a Bill 7 project's units that must rent as affordable (ROH
+ *  Chapter 32), rounded up to whole units; the rest may rent at market. */
+export const BILL7_AFFORDABLE_SHARE = 0.8;
+/** The highest AMI, %, Bill 7's affordable rent can be for the project's
+ *  improvements to be exempt from real property tax (ROH Chapter 32). */
+export const BILL7_TAX_EXEMPT_MAX_AMI = 80;
+/** The districts Bill 7 applies in (ROH Chapter 32): apartment, apartment
+ *  mixed-use, business mixed-use and the Waikiki apartment precincts. On any
+ *  other district the pathway builds nothing (pathwayEnvelope). */
+export const BILL7_ELIGIBLE_DISTRICTS: readonly string[] = [
+  "A-1",
+  "A-2",
+  "A-3",
+  "AMX-1",
+  "AMX-2",
+  "AMX-3",
+  "BMX-3",
+  "BMX-4",
+  "Apart",
+  "ApartMix",
+];
 // post-construction grant for one affordable unit of the given floor area
 export function postGrantPerUnit(unit_sqft: number): number {
   return unit_sqft < GRANT.small_unit_sqft

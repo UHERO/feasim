@@ -14,7 +14,11 @@
 //
 // Runs on the shared pathway pipeline (calc-pathway.ts).
 
-import { statutoryGrant } from "./shared/constants";
+import {
+  BILL7_AFFORDABLE_SHARE,
+  BILL7_TAX_EXEMPT_MAX_AMI,
+  statutoryGrant,
+} from "./shared/constants";
 import { mixUnitSize } from "./shared/units";
 import { COMMERCIAL_COVERAGE, commercialFracByZone } from "./shared/zoning";
 import { floorPlates, podiumEnvelope, stepBackOf } from "./shared/massing";
@@ -133,7 +137,8 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
         ? { zone_class: "low_rise", excavation_depth: 3 }
         : { zone_class: "mid_rise", excavation_depth: 5 },
     envelope: bill7Envelope,
-    affordableUnits: (max_units) => Math.ceil(max_units * 0.8),
+    affordableUnits: (max_units) =>
+      Math.ceil(max_units * BILL7_AFFORDABLE_SHARE),
     // bill 7 waives park dedication (roh 43-10.8), so exempt costs nothing;
     // in_lieu charges market units, as in every pathway. No impact fee.
     feeWaivers: (s) => ({
@@ -141,10 +146,11 @@ export function calcBill7Single(sliders: SliderInputs): ParcelOutput {
       impact_fee_per_unit: 0,
     }),
     incentives: bill7Incentives,
-    // the 15yr improvement exemption applies only while the affordable rent
-    // is 80% AMI or less
+    // the improvement exemption applies only while the affordable rent is at
+    // or below BILL7_TAX_EXEMPT_MAX_AMI
     improvementsExempt: (affordable_ami) =>
-      Number(String(affordable_ami).replace("ami_", "")) <= 80,
+      Number(String(affordable_ami).replace("ami_", "")) <=
+      BILL7_TAX_EXEMPT_MAX_AMI,
     reportUnleveredPerm: true,
   });
 }

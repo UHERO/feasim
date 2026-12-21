@@ -37,10 +37,15 @@ export {
 } from "./calculations/shared/types";
 
 export {
+  BILL7_AFFORDABLE_SHARE,
+  BILL7_ELIGIBLE_DISTRICTS,
+  BILL7_TAX_EXEMPT_MAX_AMI,
   DEFAULT_CAP_RATE,
   DEFAULT_TARGET_RETURN,
   exitCapRate,
+  FINANCING,
   GRANT,
+  TAX_EXEMPTION_YEARS,
 } from "./calculations/shared/constants";
 export { zoneName } from "./calculations/shared/zoning";
 export { type SoftCostBreakdown } from "./calculations/shared/types";
@@ -58,6 +63,9 @@ export {
   calcFarPdt,
   calcFarTod,
   IMX1_PDT_MAX_UNITS,
+  IPDT_STATION_AREAS,
+  PDT_LADDER,
+  PDT_STATION_AREAS,
   residentialUse,
   TOD_ELIGIBLE_DISTRICTS,
   TOD_MAX_FAR,
@@ -146,6 +154,13 @@ export {
 
 // real parcels: pathway envelope rules and default assumptions
 export * from "./parcels";
+
+// the calculator (Project View): a hypothetical lot turned into model inputs
+export * from "./calculator";
+
+// the pathways' names and summaries, and what each result field means
+export * from "./pathways";
+export * from "./outputs";
 
 // feasibility classifier applied to a model output
 export * from "./feasibility";

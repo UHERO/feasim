@@ -1,5 +1,5 @@
 {
- "_source": "Calculator (Project View) slider inputs at each pathway's defaults, built from UHERO/analytics app/housing/policy/calculator at commit da45f2df (10/8/26), with land_cost moved to the new $130/sqft default Bill 7 given the calculator's new default zone, A-1, and 201H's Max FAR moved to the Ord. 26-7 figure its hard cost to $450/sqft and its rents to 80% / 120% AMI. Unit mix moved to half studio, half one-bedroom, and parking to 0.95 stalls per unit (Bill 7 0.35, TOD and 201H 0.9).",
+ "_source": "Calculator (Project View) slider inputs at each pathway's defaults, built from UHERO/analytics app/housing/policy/calculator at commit da45f2df (10/8/26), with land_cost moved to the new $130/sqft default Bill 7 given the calculator's new default zone, A-1, and 201H's Max FAR moved to the Ord. 26-7 figure its hard cost to $450/sqft and its rents to 80% / 120% AMI. Unit mix moved to half studio, half one-bedroom, and parking to 0.95 stalls per unit (Bill 7 0.35, TOD and 201H 0.9). TOD cases carry the tod_permit the calculator's envelope gives them (calculatorInputs), so their permit fees follow the tier.",
  "bill6": {
   "program": "bill6",
   "lot_sqft": 10000,
@@ -230,7 +230,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "none"
  },
  "tod with retail": {
   "program": "tod",
@@ -264,7 +265,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "none"
  },
  "h201": {
   "program": "h201",
@@ -366,7 +368,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "none"
  },
  "tod IPD-T tier 3": {
   "program": "tod",
@@ -400,7 +403,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "ipdt"
  },
  "tod PD-T tier 0": {
   "program": "tod",
@@ -435,7 +439,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "none"
  },
  "tod PD-T tier 1": {
   "program": "tod",
@@ -470,7 +475,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "sd_minor"
  },
  "tod PD-T tier 2": {
   "program": "tod",
@@ -505,7 +511,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "sd_major"
  },
  "tod PD-T tier 3": {
   "program": "tod",
@@ -540,7 +547,8 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "pdt"
  },
  "tod IPD-T industrial": {
   "program": "tod",
@@ -575,6 +583,7 @@
   "permitting_months": 18,
   "const_months": 12,
   "leaseup_months": 9,
-  "hard_cost_per_sqft": 450
+  "hard_cost_per_sqft": 450,
+  "tod_permit": "none"
  }
 }

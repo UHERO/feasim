@@ -75,6 +75,24 @@ export const PDT_SCALED = [
   "I-3",
   "IMX-1",
 ];
+/** The PD-T permit ladder, § 21-9.100-8(a)(1). A minor or major special
+ *  district permit ("permit") and PD-T approval ("pdt") raise FAR to a fixed
+ *  figure in `fixed_far_zones` and to a multiple of base FAR in PDT_SCALED
+ *  zones; a minor or major permit raises height by `height_add_ft`, up to
+ *  `height_multiple` times the base height (calcFarPdt, todHeightPdt). */
+export const PDT_LADDER: {
+  fixed_far_zones: readonly string[];
+  fixed_far: { permit: number; pdt: number };
+  far_multiple: { permit: number; pdt: number };
+  height_add_ft: { minor_sd: number; major_sd: number };
+  height_multiple: { minor_sd: number; major_sd: number };
+} = {
+  fixed_far_zones: ["B-2", "BMX-3"],
+  fixed_far: { permit: 3.5, pdt: 7.0 },
+  far_multiple: { permit: 1.2, pdt: 2.0 },
+  height_add_ft: { minor_sd: 60, major_sd: 120 },
+  height_multiple: { minor_sd: 2, major_sd: 3 },
+};
 export function calcFarPdt(
   zone_class: string,
   lot_sqft: number,
@@ -82,11 +100,12 @@ export function calcFarPdt(
 ): number {
   const base = baseFar(zone_class, lot_sqft);
   if (route === "base") return base;
-  if (zone_class === "BMX-3" || zone_class === "B-2") {
-    return route === "pdt" ? 7.0 : 3.5;
+  const step = route === "pdt" ? "pdt" : "permit";
+  if (PDT_LADDER.fixed_far_zones.includes(zone_class)) {
+    return PDT_LADDER.fixed_far[step];
   }
   if (PDT_SCALED.includes(zone_class)) {
-    return route === "pdt" ? 2.0 * base : 1.2 * base;
+    return PDT_LADDER.far_multiple[step] * base;
   }
   // B-1, BMX-4, resort: no uplift path
   return base;
@@ -99,7 +118,12 @@ export function todHeightPdt(
   route: TodPermitRoute = "pdt",
   map_bonus_height?: number,
 ): number {
-  const major = Math.min(base_height + 120, 3 * base_height);
+  const permitHeight = (tier: "minor_sd" | "major_sd") =>
+    Math.min(
+      base_height + PDT_LADDER.height_add_ft[tier],
+      PDT_LADDER.height_multiple[tier] * base_height,
+    );
+  const major = permitHeight("major_sd");
   const capped = (height: number) =>
     Math.max(
       base_height,
@@ -109,7 +133,7 @@ export function todHeightPdt(
     case "base":
       return base_height;
     case "minor_sd":
-      return capped(Math.min(base_height + 60, 2 * base_height));
+      return capped(permitHeight("minor_sd"));
     case "major_sd":
       return capped(major);
     case "pdt":
@@ -142,6 +166,9 @@ export interface TodPlanStandards {
   tiz_max_height: number | null;
   /** figures came from the quarter-mile proxy, not the plan's own polygons */
   approximate?: boolean;
+  /** the TOD regimes the station area's lots fall under: "pdt" in an adopted
+   *  TOD special district, "ipdt" outside one. A station can have both. */
+  regimes: readonly ("pdt" | "ipdt")[];
   source: string;
 }
 export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
@@ -152,6 +179,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     tiz_max_far: 7.0,
     tiz_max_height: 350,
     approximate: true,
+    regimes: ["ipdt"],
     source:
       "Ala Moana Neighborhood TOD Plan Figs. 5-3 / 5-4, quarter-mile proxy; corroborated by Res. 20-174 (KCR 10.0/400ft), 17-175 (9.95/400ft), 17-221 (9.215/400ft), 20-315 (7.0/400ft)",
   },
@@ -162,6 +190,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     tiz_max_far: 4.5,
     tiz_max_height: 250,
     approximate: true,
+    regimes: ["ipdt"],
     source:
       "Downtown Neighborhood TOD Plan Figs. 2-6 / 2-7, quarter-mile proxy",
   },
@@ -173,6 +202,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     tiz_max_far: null,
     tiz_max_height: 150,
     approximate: true,
+    regimes: ["ipdt"],
     source: "Kalihi Neighborhood TOD Plan Fig. 2-7, quarter-mile proxy",
   },
   // no plan height map published; base height governs
@@ -181,6 +211,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     core_max_height: null,
     tiz_max_far: null,
     tiz_max_height: null,
+    regimes: ["ipdt"],
     source: "no plan height map published; base height governs",
   },
   // heights come per parcel from TOD_Zoning - Proposed
@@ -189,6 +220,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     core_max_height: null,
     tiz_max_far: null,
     tiz_max_height: null,
+    regimes: ["pdt", "ipdt"],
     source: "per-parcel heights from TOD_Zoning - Proposed",
   },
   // PD-T: the § 21-9.100-8 ladders apply instead
@@ -197,6 +229,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     core_max_height: null,
     tiz_max_far: null,
     tiz_max_height: null,
+    regimes: ["pdt"],
     source: "PD-T; see § 21-9.100-8(a)(1)",
   },
   "Aiea-Pearl City": {
@@ -204,6 +237,7 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     core_max_height: null,
     tiz_max_far: null,
     tiz_max_height: null,
+    regimes: ["pdt"],
     source: "PD-T; see § 21-9.100-8(a)(1)",
   },
   Halawa: {
@@ -211,9 +245,21 @@ export const TOD_PLAN_STANDARDS: Record<string, TodPlanStandards> = {
     core_max_height: null,
     tiz_max_far: null,
     tiz_max_height: null,
+    regimes: ["pdt"],
     source: "PD-T; see § 21-9.100-8(a)(1)",
   },
 };
+
+/** The station areas with lots in an adopted TOD special district (PD-T), and
+ *  those with lots outside one (IPD-T), in TOD_PLAN_STANDARDS order; a station
+ *  with both is in both. */
+export const PDT_STATION_AREAS: readonly string[] = Object.keys(
+  TOD_PLAN_STANDARDS,
+).filter((s) => TOD_PLAN_STANDARDS[s].regimes.includes("pdt"));
+export const IPDT_STATION_AREAS: readonly string[] = Object.keys(
+  TOD_PLAN_STANDARDS,
+).filter((s) => TOD_PLAN_STANDARDS[s].regimes.includes("ipdt"));
+
 /** nulls where the plan is silent or untranscribed */
 export function todPlanCeiling(
   station_area: string | null,

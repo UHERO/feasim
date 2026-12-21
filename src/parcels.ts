@@ -7,7 +7,11 @@ import {
   type ProgramId,
   type SliderInputs,
 } from "./calculations";
-import { BILL7_FAR, BILL7_MAX_HEIGHT } from "./calculations/shared/constants";
+import {
+  BILL7_ELIGIBLE_DISTRICTS,
+  BILL7_FAR,
+  BILL7_MAX_HEIGHT,
+} from "./calculations/shared/constants";
 import {
   NONRESIDENTIAL_REQUIRED_ZONES,
   INDUSTRIAL_ZONES,
@@ -73,6 +77,43 @@ export interface Parcel {
   parking_exempt?: boolean;
 }
 
+/** The statuses an envelope takes (`Envelope.status`): TOD's, and Bill 7's
+ *  "not_applicable" outside its districts. */
+export const ENVELOPE_STATUSES = [
+  "eligible",
+  "ineligible",
+  "not_modeled",
+  "not_applicable",
+] as const;
+export type EnvelopeStatus = (typeof ENVELOPE_STATUSES)[number];
+
+/** What each envelope status means, and whether a total over parcels counts
+ *  the parcel. */
+export const ENVELOPE_STATUS_INFO: Record<
+  EnvelopeStatus,
+  { description: string; counted: boolean }
+> = {
+  eligible: {
+    description:
+      "The lot can get the tier's permit; the envelope is the tier's.",
+    counted: true,
+  },
+  ineligible: {
+    description:
+      "The lot fails a TOD gate (status_reason says which) and builds its underlying zoning.",
+    counted: true,
+  },
+  not_modeled: {
+    description: "The parcel data has no height limit, so nothing is built.",
+    counted: false,
+  },
+  not_applicable: {
+    description:
+      "The pathway allows no housing on the lot: under TOD the zone at this tier (industrial districts), under Bill 7 a district outside Chapter 32. Nothing is built.",
+    counted: false,
+  },
+};
+
 /** A pathway's own height limit and FAR for a parcel. */
 export interface Envelope {
   height_limit: number;
@@ -86,8 +127,9 @@ export interface Envelope {
     | "pdt_minor_sd"
     | "pdt_major_sd"
     | "pdt_map_bonus";
-  /** TOD; leave "not_modeled" and "not_applicable" out of totals */
-  status?: "eligible" | "ineligible" | "not_modeled" | "not_applicable";
+  /** TOD, and Bill 7 outside its districts; leave "not_modeled" and
+   *  "not_applicable" out of totals */
+  status?: EnvelopeStatus;
   status_reason?: string;
   /** TOD: IMX-1 unit cap under PD-T */
   max_units?: number;
@@ -411,6 +453,14 @@ export function pathwayEnvelope(
         calcFarBill6(parcel.zone_class),
       );
     case "bill7":
+      // Chapter 32 applies only in its districts; elsewhere nothing is built
+      if (!BILL7_ELIGIBLE_DISTRICTS.includes(parcel.zone_class))
+        return {
+          height_limit: Math.min(height, BILL7_MAX_HEIGHT),
+          max_far: 0,
+          status: "not_applicable",
+          status_reason: `Bill 7 does not apply in ${parcel.zone_class}`,
+        };
       return {
         height_limit: Math.min(height, BILL7_MAX_HEIGHT),
         max_far: BILL7_FAR,
@@ -488,6 +538,10 @@ export function parcelInputs(
   } else if (envelope.open_space_bonus !== undefined) {
     inputs.open_space_bonus = envelope.open_space_bonus;
   }
+  // a pathway that doesn't apply to the lot builds nothing, whatever FAR a
+  // lever sets (TOD caps its units instead, above)
+  if (program !== "tod" && envelope.status === "not_applicable")
+    inputs.max_far = 0;
   // a Max FAR override counts the bonus in it, and the plaza stays set aside;
   // with the bonus off, the override is the FAR built, no plaza given up
   if (set.open_space_bonus_mode === "off" && set.max_far != null) {
