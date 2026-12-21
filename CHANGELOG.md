@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/UHERO/feasim/compare/v1.1.0...v1.2.0) (2026-12-21)
+
+
+### Features
+
+* export more metadata for downstream apps ([ddf124e](https://github.com/UHERO/feasim/commit/ddf124e39ac982537b9028fbd0221eb974a8ba1a))
+
 ## [1.1.0](https://github.com/UHERO/feasim/compare/v1.0.0...v1.1.0) (2026-12-08)
 
 
