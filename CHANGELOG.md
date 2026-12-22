@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/UHERO/feasim/compare/v1.2.0...v1.3.0) (2026-12-22)
+
+
+### Features
+
+* publish slider ranges for levers in INPUT_FIELDS ([f1779ae](https://github.com/UHERO/feasim/commit/f1779aef14a64224b562388f1c68927a6679d55e))
+
 ## [1.2.0](https://github.com/UHERO/feasim/compare/v1.1.0...v1.2.0) (2026-12-21)
 
 
