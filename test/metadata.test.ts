@@ -7,6 +7,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   AMI_LEVELS,
+  DEFAULT_CAP_RATE,
+  leverRange,
+  statutoryGrant,
   BILL7_AFFORDABLE_SHARE,
   BILL7_ELIGIBLE_DISTRICTS,
   BILL7_MAX_HEIGHT,
@@ -763,5 +766,85 @@ describe("Bill 7 districts and tax exemption", () => {
     const { summary } = PATHWAYS.find((p) => p.id === "bill7")!;
     expect(summary).toContain(`${TAX_EXEMPTION_YEARS}-year`);
     expect(summary).toContain(`${BILL7_MAX_HEIGHT} ft`);
+  });
+});
+
+describe("lever ranges", () => {
+  // the fields whose spec sets a range
+  const keys = (
+    Object.keys(INPUT_FIELDS) as (keyof typeof INPUT_FIELDS)[]
+  ).filter((k) => (INPUT_FIELDS[k] as { range?: unknown }).range);
+
+  it("are set on the levers apps show as sliders", () => {
+    expect(keys.length).toBeGreaterThan(20);
+    // a lever, or the lot's area, which the calculator's lot is set by
+    for (const key of keys)
+      expect(["lever", "lot"], key).toContain(INPUT_FIELDS[key].role);
+  });
+  // a lever's value in its range's units: AMI keys as their percent
+  const asRanged = (v: unknown) =>
+    typeof v === "string" ? Number(v.replace("ami_", "")) : (v as number);
+
+  it("are well formed and inside the bounds validation accepts", () => {
+    for (const program of PROGRAM_IDS)
+      for (const key of keys) {
+        const r = leverRange(key, program)!;
+        const where = `${program} ${key}`;
+        expect(r.min, where).toBeLessThan(r.max);
+        expect(r.step, where).toBeGreaterThan(0);
+        const steps = (r.max - r.min) / r.step;
+        expect(Math.abs(steps - Math.round(steps)), where).toBeLessThan(1e-9);
+        const field = INPUT_FIELDS[key] as {
+          min?: number;
+          max?: number;
+          exclusiveMin?: number;
+          enum?: readonly string[];
+        };
+        if (field.min != null)
+          expect(r.min, where).toBeGreaterThanOrEqual(field.min);
+        if (field.exclusiveMin != null)
+          expect(r.min, where).toBeGreaterThan(field.exclusiveMin);
+        if (field.max != null)
+          expect(r.max, where).toBeLessThanOrEqual(field.max);
+        // an AMI lever's range lands only on levels the model prices
+        if (field.enum)
+          for (let v = r.min; v <= r.max + 1e-9; v += r.step)
+            expect(field.enum, where).toContain(`ami_${Math.round(v)}`);
+      }
+  });
+
+  it("contain every pathway's default", () => {
+    for (const program of PROGRAM_IDS) {
+      const inputs = {
+        ...calculatorInputs(program, EXAMPLE_LOTS[program]),
+      } as Record<string, unknown>;
+      inputs.cap_rate ??= DEFAULT_CAP_RATE;
+      if (program === "bill7")
+        inputs.grant_amount ??= statutoryGrant(
+          inputs.grant_type as never,
+          inputs.unit_type as string,
+        );
+      for (const key of keys) {
+        if (inputs[key] === undefined) continue;
+        const r = leverRange(key, program)!;
+        const v = asRanged(inputs[key]);
+        expect(v, `${program} ${key}`).toBeGreaterThanOrEqual(r.min);
+        expect(v, `${program} ${key}`).toBeLessThanOrEqual(r.max);
+      }
+    }
+  });
+
+  it("take the limits each pathway's law sets", () => {
+    for (const program of PROGRAM_IDS)
+      expect(leverRange("affordable_ami", program)!.max).toBe(
+        PATHWAY_POLICY[program].affordable_ami_max ??
+          Number(AMI_LEVELS[AMI_LEVELS.length - 1].replace("ami_", "")),
+      );
+    expect(leverRange("lot_sqft", "standard")!.min).toBe(
+      Math.min(
+        ...Object.values(PATHWAY_POLICY.standard.lot_sqft!.min_by_zone!),
+      ),
+    );
+    expect(leverRange("zone_class", "bill6")).toBeUndefined();
   });
 });

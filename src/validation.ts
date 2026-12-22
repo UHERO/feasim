@@ -30,6 +30,7 @@ import {
   type ProgramId,
   type SliderInputs,
 } from "./calculations/shared/types";
+import { PATHWAY_POLICY } from "./pathways";
 // types only: calcSingle and calcParcel import this module
 import type { Parcel, TodEnvelopeOpts } from "./parcels";
 
@@ -90,6 +91,16 @@ interface FieldBase {
    *  means, or a value one pathway reads as another */
   note?: string;
 }
+/** The span a lever is meant to be explored over, for apps' slider ranges:
+ *  inside the field's bounds and containing every pathway's default
+ *  (test/metadata.test.ts checks both). leverRange applies the limits a
+ *  pathway's law sets on top. */
+export interface LeverRange {
+  min: number;
+  max: number;
+  step: number;
+}
+
 export interface NumberField extends FieldBase {
   type: "number";
   integer?: true;
@@ -99,6 +110,8 @@ export interface NumberField extends FieldBase {
   max?: number;
   /** what the model takes when the field is unset */
   default?: number;
+  /** the span a lever is meant to be explored over */
+  range?: LeverRange;
 }
 export interface BooleanField extends FieldBase {
   type: "boolean";
@@ -110,6 +123,8 @@ export interface StringField extends FieldBase {
   enum?: readonly string[];
   /** what the model takes when the field is unset */
   default?: string;
+  /** an AMI lever's span to explore, as its percent (80 for "ami_80") */
+  range?: LeverRange;
 }
 
 /** What an input is for:
@@ -192,6 +207,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...POSITIVE,
     pathways: ALL,
     role: "lot",
+    range: { min: 1000, max: 40000, step: 500 },
     description: "Lot area, sq ft.",
   },
   zone_class: {
@@ -207,6 +223,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     type: "number",
     pathways: ALL,
     role: "lever",
+    range: { min: 20, max: 450, step: 10 },
     description:
       "Height limit, ft. Overrides the pathway's envelope; 0 or below builds nothing.",
   },
@@ -214,6 +231,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     type: "number",
     pathways: ALL,
     role: "lever",
+    range: { min: 0, max: 12, step: 0.1 },
     description:
       "Floor area ratio. Overrides the pathway's envelope; 0 or below builds nothing.",
   },
@@ -228,6 +246,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 0, max: 25, step: 5 },
     description: "Front, side and rear yards, ft.",
   },
   coverage: {
@@ -339,6 +358,8 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     enum: AMI_LEVELS,
     pathways: ["h201", "bill7"],
     role: "lever",
+    // AMI %; capped per pathway by its law (leverRange)
+    range: { min: 30, max: TOP_HHFDC_AMI, step: 10 },
     description: 'Rent level of affordable units, such as "ami_80".',
   },
   market_ami: {
@@ -346,12 +367,16 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     enum: MARKET_AMI_LEVELS,
     pathways: ALL,
     role: "lever",
+    // AMI %
+    range: { min: 60, max: MAX_MARKET_AMI, step: 10 },
     description: 'Rent level standing in for market rent, such as "ami_120".',
   },
   affordability: {
     ...FRACTION,
     pathways: ["h201"],
     role: "lever",
+    // 201H's floor: 50% + 1 of units affordable
+    range: { min: H201_MIN_AFFORDABILITY, max: 1, step: 0.01 },
     description: "201H: share of units affordable; 0.51 or more.",
   },
   rental_split: {
@@ -376,6 +401,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...POSITIVE,
     pathways: ["bill7"],
     role: "lever",
+    range: { min: 400, max: 1000, step: 50 },
     description: "Bill 7: one unit per this much permitted floor area, sq ft.",
   },
 
@@ -390,18 +416,22 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...FRACTION,
     pathways: ALL,
     role: "lever",
+    range: { min: 0, max: 0.5, step: 0.05 },
     description: "Ground-floor retail, as a share of the ground floor.",
   },
   retail_rent: {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    // ~$3/sqft/mo at the low end to ~$12 in Waikiki
+    range: { min: 1, max: 15, step: 0.5 },
     description: "Retail rent, $ per sq ft per month.",
   },
   parking_ratio: {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 0, max: 1.5, step: 0.05 },
     description: "Stalls per unit. Unset: the Article 6 minimum.",
   },
   // calcParcel copies the parcel's onto the inputs of these pathways
@@ -417,12 +447,14 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 200, max: 650, step: 10 },
     description: "Construction cost, $ per sq ft of building.",
   },
   land_cost: {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 0, max: 1000, step: 10 },
     description: "Land price, $ per sq ft of lot.",
   },
   // Bill 7 charges no impact fee, whatever is set
@@ -458,6 +490,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...NON_NEGATIVE,
     pathways: ["bill7"],
     role: "lever",
+    range: { min: 0, max: 60000, step: 1000 },
     description:
       "Bill 7 grant per unit, $. Unset: the ordinance amount for the grant type.",
   },
@@ -491,18 +524,21 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 1, max: 36, step: 1 },
     description: "Permitting period, months.",
   },
   const_months: {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 4, max: 36, step: 1 },
     description: "Construction period, months. 0 or unset takes the default.",
   },
   leaseup_months: {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 3, max: 24, step: 1 },
     description: "Lease-up period, months. Unset: from the absorption rate.",
   },
 
@@ -511,6 +547,8 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...FRACTION,
     pathways: ALL,
     role: "lever",
+    // 19-25% is typical for affordable projects with a GET exemption, 35-40% for market projects with property tax
+    range: { min: 0.1, max: 0.5, step: 0.01 },
     description:
       "Operating expenses as a share of effective gross income, excluding property tax.",
   },
@@ -518,6 +556,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...POSITIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 0.03, max: 0.09, step: 0.001 },
     description: "Market cap rate (0.051 = 5.1%). Unset: the model's 5.1%.",
   },
 
@@ -526,6 +565,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...FRACTION,
     pathways: ALL,
     role: "lever",
+    range: { min: 0.05, max: 0.6, step: 0.05 },
     description: "Developer equity share of total cost (a floor).",
   },
   construction_rate: {
@@ -538,24 +578,31 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...POSITIVE,
     pathways: ALL,
     role: "lever",
+    // 6.75-7.5% as of mid-2026
+    range: { min: 0.02, max: 0.1, step: 0.0025 },
     description: "Permanent loan interest rate, annual. Above 0.",
   },
   amort_years: {
     ...POSITIVE,
     pathways: ALL,
     role: "lever",
+    // 20-25 years for bank loans on market-rate housing, 35-40 for HUD loans
+    range: { min: 15, max: 40, step: 5 },
     description: "Permanent loan amortization, years. Above 0.",
   },
   min_dscr: {
     ...POSITIVE,
     pathways: ALL,
     role: "lever",
+    // lenders generally require 1.2, occasionally 1.15
+    range: { min: 1, max: 1.5, step: 0.05 },
     description: "Minimum debt service coverage ratio for the permanent loan.",
   },
   hold_years: {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 0, max: 30, step: 1 },
     description: "Hold period, years. 0 selects the dev flip strategy.",
   },
   mortgage: {
@@ -572,6 +619,7 @@ export const INPUT_FIELDS: InputFieldSpecs = {
     ...NON_NEGATIVE,
     pathways: ALL,
     role: "lever",
+    range: { min: 0.06, max: 0.16, step: 0.005 },
     description:
       "Annual return carrying the land in the residual land value (0.115 = 11.5%).",
   },
@@ -697,6 +745,47 @@ export const TOD_OPTION_FIELDS: FieldSpecs<TodEnvelopeOpts, PathwaysSpec> = {
     note: "Unset or false, PD-T approval without a parenthetical keeps the zoned height.",
   },
 };
+
+// =========================================================================
+// Lever ranges
+// =========================================================================
+
+/** A pathway's own range for a lever where its law, or what it's for, sets
+ *  one: the affordable AMI cap, and the lot sizes the slider starts at. */
+function pathwayRange(
+  key: keyof SliderInputs,
+  program: ProgramId,
+  range: LeverRange,
+): Partial<LeverRange> {
+  const policy = PATHWAY_POLICY[program];
+  if (key === "affordable_ami")
+    // up to the most the pathway's law lets affordable units rent at
+    return { max: Math.min(range.max, policy.affordable_ami_max ?? range.max) };
+  if (key === "lot_sqft") {
+    // Standard starts at the smallest lot its zones allow; Bill 6 and Bill 7
+    // reach a little below the legal minimum, and the others well below, to
+    // show what the minimum rules out
+    if (program === "bill6" || program === "bill7") return { min: 3000 };
+    const byZone = Object.values(policy.lot_sqft?.min_by_zone ?? {});
+    if (program === "standard" && byZone.length)
+      return { min: Math.min(...byZone) };
+  }
+  return {};
+}
+
+/** The span a pathway's lever is meant to be explored over, for apps' slider
+ *  ranges: the `range` in its INPUT_FIELDS spec, with the limits the
+ *  pathway's law sets on top. In the model's units (fractions as fractions,
+ *  an AMI lever as its percent); undefined for a field without one (a choice
+ *  from a list, or an input set from the parcel). */
+export function leverRange(
+  key: keyof SliderInputs,
+  program: ProgramId,
+): LeverRange | undefined {
+  const spec = INPUT_FIELDS[key] as { range?: LeverRange };
+  if (!spec.range) return undefined;
+  return { ...spec.range, ...pathwayRange(key, program, spec.range) };
+}
 
 // =========================================================================
 // Validation

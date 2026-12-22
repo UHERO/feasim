@@ -34,6 +34,7 @@ npm run check:package  # build, then check the package resolves for ESM, CommonJ
 | A new result field, or a change to one | `ParcelOutput` in `shared/types.ts` and its spec in `OUTPUT_FIELDS` (`src/outputs.ts`); the typecheck fails until both agree |
 | What the calculator (Project View) assumes about its lot | `src/calculator.ts` (`CALCULATOR_TOD`, `calculatorInputs`); `test/calculator.test.ts` checks it reproduces every case in the calculator fixture |
 | A pathway's name or summary | `PATHWAYS` in `src/pathways.ts` |
+| A lever's slider range | `range` in its spec in `INPUT_FIELDS` (`src/validation.ts`), or a pathway's own limit in `leverRange` (`src/validation.ts`); `test/metadata.test.ts` fails if a range leaves the field's bounds or leaves out a pathway's default |
 | A pathway's parking rule, affordable AMI ceiling or lot size limits | `PATHWAY_POLICY` in `src/pathways.ts`; `test/metadata.test.ts` checks the parking rule against the model |
 | The values an input allows | The list it comes from: `PROGRAM_IDS` and the other choice lists in `shared/types.ts`, `UNIT_MIX` for unit types, `INCOME_LIMITS` for AMI levels, the district lists for zones. The types, validators and JSON Schemas follow |
 

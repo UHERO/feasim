@@ -297,10 +297,11 @@ calcSingle(calculatorInputs("tod", lot, { land_cost: 150 }, { tod_regime: "pdt",
 | `validateInputs(inputs)`, `validateLevers(levers, program?)`, `validateParcel(parcel)`, `validateParcelRun(program, parcel, levers?, opts?)` | Check inputs without running the model: `{ ok, errors: [{ field, message }] }`. `calcSingle` and `calcParcel` run these and throw `InvalidInputError` |
 | `InvalidInputError` | Thrown by `calcSingle` and `calcParcel` on invalid inputs; `errors` lists every problem |
 | `INPUTS_SCHEMA`, `LEVERS_SCHEMA`, `PARCEL_SCHEMA` | The same rules as JSON Schemas |
-| `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description, the pathways that read it, its role (`INPUT_ROLES`), and any default and note |
+| `INPUT_FIELDS`, `PARCEL_FIELDS`, `TOD_OPTION_FIELDS` | Every input's kind, allowed values and description, the pathways that read it, its role (`INPUT_ROLES`), any default and note, and a lever's `range` to explore |
 | `OUTPUT_FIELDS`, `OUTPUT_FIELD_NAMES`, `OUTPUT_UNITS` | Every result field's kind, unit and description |
 | `VERDICT_THRESHOLDS`, `OVERALL_RULE`, `LEVELS` | The verdict's cut-offs and the rule that combines them |
 | `PATHWAYS`, `pathwayInfo(program)` | Each pathway's name, summary and methodology page |
+| `leverRange(key, program)` | A lever's slider range on a pathway, in the model's units: the `range` in its `INPUT_FIELDS` spec (the span the lever is meant to be explored over, inside the field's bounds and containing every pathway's default), capped by the pathway's law where it sets a limit (affordable AMI, Standard's smallest lot) |
 | `PATHWAY_POLICY` | What each pathway's law sets around the model: whether stalls default to the Article 6 minimum, and the affordable AMI ceiling and lot sizes it allows (those two not enforced by the model) |
 | `groundFloorRetailAllowed(program, zone_class)` | Whether the model can put ground-floor retail on a lot under a pathway |
 | `FINANCING` | The financing assumptions every run uses: the construction loan fee, contingency, cost and AMI escalation, disposition cost, property tax rate |
